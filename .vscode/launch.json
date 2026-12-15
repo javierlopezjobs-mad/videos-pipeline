@@ -1,0 +1,65 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Pipeline: full run",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: denoise only (stage 2)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: through cut (stages 1-4)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise,transcribe,cut"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: subtitles only",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise,transcribe,subtitles"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: translate + tts",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise,transcribe,cut,translate,voice"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: list stages",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["list-stages"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}
