@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Pipeline artifacts / caches / models
+runs/
+.cache/
+models/
+*.pth
+*.onnx
+
+# Media outputs (keep source media tracked by choice)
+out/
+
+# Env / secrets
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+
+# Large source media
+*.mp4
+*.mov
+*.mkv
+*.wav
