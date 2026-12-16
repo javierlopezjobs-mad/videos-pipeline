@@ -1,20 +1,20 @@
-# Review — Premium Tracker explainer
+# Review — Tasting Partner mobile explainer
 
 ## Creative calls
-- Chose storyline **B** (“one object across apps”, object-to-object chain) as requested. Did not build A (split before/after desk) or C (number-led rebuild).
-- Concrete spine: one premium watch is fragmented across spreadsheet/chat/paper (missing/conflicting price, warranty, status), then consolidated into one tracker app record with status updated to Sold.
-- No voiceover/captions; no paid assets. **Silent delivery** (no music/SFX source available locally; `film_silent` warning kept intentionally). Add music/SFX via HyperFrames media tools when available.
-- UI shown as labeled placeholder blocks (not fake real screenshots). Real product screens can replace the card fields/assets.
+- Pivoted per feedback: subject is **Tasting Partner mobile app** (not a watch), format **1080x1920 vertical/mobile**. Source: https://jlhorizonlabs.com/tasting-partner?lang=en (screenshots copied into `assets/`).
+- Story: hook ("Your tasting journal") → problem ("Tried it before? Can't remember / scattered") → proof (scan/save, rate+notes, tasting sessions) → payoff → 100% offline/value → end card with app icon.
+- No voiceover/captions; **no audio** (silent). Reason: no HeyGen sign-in and no local BGM/TTS model installed on this machine; `hyperframes check` reports `film_silent`. To add audio: sign in (`npx hyperframes auth login`) then resolve/generate a bgm track via HyperFrames media tools, or place your own licensed track as `<audio>` in `index.html` and re-check.
 
 ## Measured / looked at
-- Measured: `hyperframes check --json` passes (no lint/runtime/layout errors). Craft warnings: `film_silent` (intentional, no audio source), `line_unread`/hold tuned so end lines hold >=2s, first-frame visibility set via CSS+GSAP (watch visible at t=0).
-- Looked at: keyframe snapshots at 0/0.1/1/5/12/18/24/29.5s and `--review` sheets (beat/cut/phone artifacts in `.hyperframes/artifacts/snapshots/`).
-- Not checked: sound was not heard/measured in rendered video (no render; FFmpeg/FFprobe not installed on this machine).
+- Measured: `hyperframes check --json` passes (0 lint/runtime/layout errors). Remaining craft warning: `film_silent` (intentional until audio source available).
+- Looked at: snapshots at 0/0.5/4/7/10/12.5/16/19/23.5s (`.hyperframes/artifacts/snapshots/`).
+- Not checked: sound (none). No final render (FFmpeg/FFprobe not installed).
 
 ## Weakest shot / next improvement
-- Weakest: tension scene (spreadsheet/chat/note blocks) is functional but generic; with real product branding/screens it would read more concretely.
-- With more time: add real app screenshots/logo, add a music bed + 2-3 SFX hits (whoosh on transitions, click on status), and split into sub-compositions to satisfy HyperFrames structure warnings.
+- Weakest: proof labels are generic; could use exact feature copy/icons per screen.
+- Next: add music/SFX, add real device status-bar safe margins if targeting a specific platform, split into sub-compositions, render after installing ffmpeg.
 
-## Notes
-- Render blocked here: FFmpeg/FFprobe missing (`sudo apt-get update && sudo apt-get install -y ffmpeg`).
-- Preview: `node /home/g/.agents/skills/hyperframes/scripts/plugin-cli.mjs preview --background` from `premium-tracker-explainer/` (was started; Studio http://localhost:3002/#project/premium-tracker-explainer).
+## Run
+- Preview: `node /home/g/.agents/skills/hyperframes/scripts/plugin-cli.mjs preview --background` (from `premium-tracker-explainer/`)
+- Check: `node /home/g/.agents/skills/hyperframes/scripts/plugin-cli.mjs check --json`
+- Render (needs ffmpeg): `npm run render`

@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "HyperFrames: preview premium-tracker-explainer",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "${userHome}/.agents/skills/hyperframes/scripts/plugin-cli.mjs",
+        "preview"
+      ],
+      "cwd": "${workspaceFolder}/premium-tracker-explainer",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "HyperFrames: check premium-tracker-explainer",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "${userHome}/.agents/skills/hyperframes/scripts/plugin-cli.mjs",
+        "check"
+      ],
+      "cwd": "${workspaceFolder}/premium-tracker-explainer",
+      "console": "integratedTerminal"
+    }
+  ]
+}
