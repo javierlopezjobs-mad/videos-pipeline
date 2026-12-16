@@ -9,6 +9,7 @@ from video_pipeline.core.registry import ENTRY_POINT_GROUP, StageRegistry, defau
 from video_pipeline.core.stage import Stage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
+from video_pipeline.stages.transcribe import TranscribeStage
 
 
 class ExternalStage:
@@ -26,9 +27,10 @@ class ExternalStage:
 
 def test_default_registry() -> None:
     registry = default_registry()
-    assert set(registry.names()) == {"ingest", "denoise"}
+    assert set(registry.names()) == {"ingest", "denoise", "transcribe"}
     assert isinstance(registry.get("ingest"), IngestStage)
     assert isinstance(registry.get("denoise"), DenoiseStage)
+    assert isinstance(registry.get("transcribe"), TranscribeStage)
 
 
 def test_unknown_stage_error() -> None:

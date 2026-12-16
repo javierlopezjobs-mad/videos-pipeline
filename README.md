@@ -4,7 +4,7 @@ Local, free Python pipeline to clean up talking-head/source videos: denoise spee
 
 ## Status
 
-Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise)**. Later stages (transcribe, cut, voice, translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists only `ingest` and `denoise`.
+Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe)**. Later stages (cut, voice, translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists `ingest`, `denoise`, and `transcribe`.
 
 Implementation follows `tasks.md` stage by stage, with an E2E check after each stage.
 
@@ -12,7 +12,8 @@ Implementation follows `tasks.md` stage by stage, with an E2E check after each s
 
 - Python 3.11+
 - `ffmpeg` / `ffprobe` on PATH, **or** the `static-ffmpeg` dev dependency (installed by `.[dev]`), which downloads static binaries once on first use.
-- No GPU required for the implemented stages.
+- No GPU required; transcription uses faster-whisper on CPU by default. The model weights (e.g. `tiny`) download once on first use and are cached locally.
+- `av<19` is pinned because released faster-whisper is incompatible with PyAV 19's removed `metadata_errors` argument.
 
 ## Setup
 
@@ -30,8 +31,12 @@ python -m pip install -e ".[denoise]"
 
 # DeepFilterNet CLI (model weights download on first use and are cached)
 python -m pip install deepfilternet
+
+# transcription only (faster-whisper + compatible PyAV)
+python -m pip install -e ".[transcribe]"
 ```
 
+`.[dev]` already includes the transcription dependency.
 To use a system ffmpeg instead of the static fallback:
 
 ```bash
@@ -46,7 +51,7 @@ export FFPROBE_BIN=/path/to/ffprobe
 The sample `config.yaml` processes `videoSharingTasting.mp4` into `runs/demo/`:
 
 ```bash
-# both implemented stages (cached stages are skipped on re-run)
+# all implemented stages (cached stages are skipped on re-run)
 video-pipeline run -c config.yaml
 
 # stage 1 only, with a different input
@@ -54,6 +59,9 @@ video-pipeline run -c config.yaml --only ingest --input videoSharingTasting.mp4
 
 # stage 2 from cached ingest artifacts
 video-pipeline run -c config.yaml --only denoise
+
+# stage 3 from cached denoise artifacts
+video-pipeline run -c config.yaml --only transcribe
 
 # re-run regardless of cache / preview resolved stages and commands
 video-pipeline run -c config.yaml --force
@@ -75,6 +83,7 @@ ffplay runs/demo/output.mp4
 | --- | --- | --- |
 | ingest | `01_ingest/` | `audio.wav` (48 kHz WAV), `video.mp4` (working copy, no audio), `probe.json`, `output.mp4` (playable preview) |
 | denoise | `02_denoise/` | `audio_denoised.wav`, `output.mp4` (playable preview with denoised audio), plus the ffmpeg/CLI log in `logs/` |
+| transcribe | `03_transcribe/` | `transcript.json` (segments/words/timestamps/confidence), `transcript.srt`, `transcript.vtt`, `output.mp4` (preview) |
 
 After **every** stage the runner also updates `runs/demo/output.mp4` with the latest playable preview (current best video + current best audio). Per-stage `NN_stage/output.mp4` files are kept so you can compare steps; the runner copies the stage just executed to the latest path, including on cached re-runs. `context.json` records both as the `preview` and `latest_preview` artifacts. A final `out/cleaned.mp4` is still reserved for the render stage (not implemented yet).
 
@@ -92,6 +101,18 @@ denoise:
 
 The sample config uses `afftdn` so it works with just ffmpeg. Change `backend` to compare quality. A missing dependency fails with a clear install hint rather than silently falling back.
 
+## Transcribe options
+
+```yaml
+transcribe:
+  model: tiny             # faster-whisper model id or local path (tiny, base, small, ...)
+  language: auto          # auto detects; set es/en/etc. to skip detection
+  beam_size: 5
+  word_timestamps: true
+```
+
+Transcription reads `audio_denoised.wav`, so background talkers can end up in the transcript. If the final voice will be replaced by TTS later, denoise only needs to be good enough to keep the transcript clean; perfect noise removal is unnecessary for the final mix. If you keep the original voice, denoise quality matters much more.
+
 ### Manual A/B check (stage 2 verification)
 
 After `video-pipeline run -c config.yaml`, compare the playable MP4 previews or the raw WAV files:
@@ -102,6 +123,9 @@ ffplay runs/demo/02_denoise/output.mp4
 # or just the audio:
 ffplay runs/demo/01_ingest/audio.wav
 ffplay runs/demo/02_denoise/audio_denoised.wav
+
+# check what the transcriber heard
+sed -n '1,40p' runs/demo/03_transcribe/transcript.srt
 ```
 
 Listen for reduced background noise/hiss without obvious speech clipping or a "watery" artifacts; try `strength: 0.5` and `0.9` to compare. The original is always retained at `01_ingest/audio.wav`. With `--force` you can regenerate variants into the same paths.
@@ -109,7 +133,7 @@ Listen for reduced background noise/hiss without obvious speech clipping or a "w
 ## Tests and static checks
 
 ```bash
-python -m pytest -q     # unit tests + E2E (E2E skips if ffmpeg/sample unavailable)
+python -m pytest -q     # unit tests + E2E (skips if ffmpeg/sample or faster-whisper unavailable)
 ruff check .
 ruff format --check .
 mypy video_pipeline

@@ -19,6 +19,24 @@ class DenoiseConfig(BaseModel):
     strength: float = Field(default=0.75, ge=0.0, le=1.0)
 
 
+class TranscribeConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: str = "tiny"
+    language: str = "auto"
+    device: Literal["cpu", "cuda"] = "cpu"
+    compute_type: Literal["int8", "float16", "float32"] = "int8"
+    beam_size: int = Field(default=5, ge=1)
+    word_timestamps: bool = True
+
+    @field_validator("model", "language")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -26,12 +44,12 @@ class PipelineConfig(BaseModel):
     output: Path = Path("out/cleaned.mp4")
     workdir: Path | None = None
     run_id: str | None = None
-    steps: list[str] = Field(default_factory=lambda: ["ingest", "denoise"])
+    steps: list[str] = Field(default_factory=lambda: ["ingest", "denoise", "transcribe"])
     ffmpeg_bin: str = Field(default_factory=lambda: os.environ.get("FFMPEG_BIN", "ffmpeg"))
     ffprobe_bin: str = Field(default_factory=lambda: os.environ.get("FFPROBE_BIN", "ffprobe"))
     denoise: DenoiseConfig = Field(default_factory=DenoiseConfig)
+    transcribe: TranscribeConfig = Field(default_factory=TranscribeConfig)
 
-    transcribe: dict[str, Any] | None = None
     cut: dict[str, Any] | None = None
     voice: dict[str, Any] | None = None
     translate: dict[str, Any] | None = None
@@ -39,6 +57,11 @@ class PipelineConfig(BaseModel):
     mix: dict[str, Any] | None = None
     render: dict[str, Any] | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("transcribe", mode="before")
+    @classmethod
+    def _coerce_legacy_transcribe(cls, value: Any) -> Any:
+        return TranscribeConfig() if value is None else value
 
     @field_validator("steps")
     @classmethod
@@ -90,6 +113,8 @@ def stage_config_hash(config: PipelineConfig, stage: str) -> str:
             "ffmpeg_bin": config.ffmpeg_bin,
             "denoise": config.denoise.model_dump(mode="json"),
         }
+    elif stage == "transcribe":
+        payload = {"transcribe": config.transcribe.model_dump(mode="json")}
     else:
         payload = {}
     return _hash_json(payload)

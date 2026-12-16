@@ -20,7 +20,7 @@ Implement incrementally, one pipeline stage at a time. Each stage ships with con
 - [x] 2.1 Implement ffmpeg helpers in `media/ffmpeg.py` (run/log commands, stream copy/encode helpers).
 - [x] 2.2 Implement `denoise` stage with selectable backend (`deepfilternet` default, `noisereduce`, `afftdn` fallback) + strength config.
 - [x] 2.3 Unit tests: backend selection/config, ffmpeg command construction (mocked subprocess, no GPU).
-- [ ] 2.4 E2E: `video-pipeline run ... --only ingest,denoise` produces `audio_denoised.wav`; manually A/B the original vs denoised and confirm noise reduced without obvious speech clipping. (Artifacts generated; manual listening pending.)
+- [ ] 2.4 E2E: `video-pipeline run ... --only ingest,denoise` produces `audio_denoised.wav`; manually A/B the original vs denoised and confirm noise reduced without obvious speech clipping. (Artifacts generated and manually checked: `afftdn` reduces hiss but leaves distant speech; not acceptable if the original voice will be kept.)
 - [x] 2.5 Document denoise options and the A/B check in `README.md`.
 
 ## 2A. Preview output after every stage
@@ -33,9 +33,9 @@ Every implemented stage leaves a playable MP4 so results can be inspected immedi
 - [x] 2A.5 E2E: ingest and denoise each produce `01_ingest/output.mp4` and `02_denoise/output.mp4` plus `runs/demo/output.mp4`, all with audio+video streams.
 
 ## 3. Stage 3 — Transcribe
-- [ ] 3.1 Implement `transcribe` stage (`faster-whisper`) emitting `transcript.json` (segments/words/confidence) and `transcript.srt/.vtt`.
-- [ ] 3.2 Unit tests: SRT/VTT formatting and segment mapping (fixture transcript, no model download).
-- [ ] 3.3 E2E: `video-pipeline run ... --only ingest,denoise,transcribe` produces valid SRT/VTT with timestamps aligned to the denoised audio.
+- [x] 3.1 Implement `transcribe` stage (`faster-whisper`) emitting `transcript.json` (segments/words/confidence) and `transcript.srt/.vtt`.
+- [x] 3.2 Unit tests: SRT/VTT formatting and segment mapping (fixture transcript, no model download).
+- [x] 3.3 E2E: `video-pipeline run ... --only ingest,denoise,transcribe` produces valid SRT/VTT with timestamps aligned to the denoised audio.
 
 ## 4. Stage 4 — Cut plan (remove unnecessary parts)
 - [ ] 4.1 Implement silence detection (Silero-VAD or ffmpeg `silencedetect`) and cut-plan builder producing reviewable `cuts.json` (keep/remove with reasons) plus padding config.

@@ -17,9 +17,11 @@ def _write(tmp_path: Path, payload: dict[str, object]) -> Path:
 def test_load_config_defaults(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4"})
     config = load_config(path)
-    assert config.steps == ["ingest", "denoise"]
+    assert config.steps == ["ingest", "denoise", "transcribe"]
     assert config.denoise.backend == "deepfilternet"
     assert config.denoise.strength == 0.75
+    assert config.transcribe.model == "tiny"
+    assert config.transcribe.language == "auto"
 
 
 def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
@@ -28,9 +30,20 @@ def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
         load_config(path)
 
 
-def test_load_config_accepts_future_stage_sections(tmp_path: Path) -> None:
+def test_load_config_validates_transcribe_options(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4", "transcribe": {"model": "small"}})
-    assert load_config(path).transcribe == {"model": "small"}
+    config = load_config(path)
+    assert config.transcribe.model == "small"
+    assert config.transcribe.language == "auto"
+    invalid = _write(tmp_path, {"input": "video.mp4", "transcribe": {"beam_size": 0}})
+    with pytest.raises(ConfigError, match="beam_size"):
+        load_config(invalid)
+
+
+def test_load_config_coerces_legacy_transcribe_null(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "transcribe": None})
+    config = load_config(path)
+    assert config.transcribe.model == "tiny"
 
 
 def test_denoise_strength_bounds(tmp_path: Path) -> None:
@@ -44,6 +57,10 @@ def test_config_hash_tracks_relevant_settings() -> None:
     changed = PipelineConfig(input=Path("b.mp4"))
     denoise = base.denoise.model_copy(update={"strength": 0.2})
     denoised = base.model_copy(update={"denoise": denoise})
+    transcribed = base.model_copy(
+        update={"transcribe": base.transcribe.model_copy(update={"model": "small"})}
+    )
     assert stage_config_hash(base, "ingest") != stage_config_hash(changed, "ingest")
     assert stage_config_hash(base, "denoise") != stage_config_hash(denoised, "denoise")
+    assert stage_config_hash(base, "transcribe") != stage_config_hash(transcribed, "transcribe")
     assert stage_config_hash(base, "ingest") != stage_config_hash(base, "denoise")

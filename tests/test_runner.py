@@ -15,6 +15,7 @@ from video_pipeline.core.registry import StageRegistry
 from video_pipeline.core.runner import Runner, RunOptions
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
+from video_pipeline.stages.transcribe import TranscribeStage
 
 
 class FakeStage:
@@ -145,6 +146,17 @@ def test_dry_run_does_not_execute(tmp_path: Path) -> None:
     assert stage.calls == 0
     assert "echo fake" in stream.getvalue()
     assert not (tmp_path / "work" / CONTEXT_FILENAME).is_file()
+
+
+def test_predicted_transcript_artifact_names(tmp_path: Path) -> None:
+    config = _config(tmp_path, ["transcribe"])
+    runner, _, _ = _runner(config)
+    runner.registry.register(TranscribeStage())
+    ctx = PipelineContext.create(config, config.workdir or tmp_path, "demo")
+    runner._predict_artifacts(ctx)
+    assert ctx.artifact_path("transcript").name == "transcript.json"
+    assert ctx.artifact_path("transcript_srt").name == "transcript.srt"
+    assert ctx.artifact_path("transcript_vtt").name == "transcript.vtt"
 
 
 def test_runner_records_preview_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

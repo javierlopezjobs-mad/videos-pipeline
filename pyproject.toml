@@ -16,7 +16,8 @@ dependencies = [
 
 [project.optional-dependencies]
 denoise = ["noisereduce>=3.0", "numpy>=1.24"]
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "static-ffmpeg>=3.0"]
+transcribe = ["faster-whisper>=1.0", "av<19"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "static-ffmpeg>=3.0", "faster-whisper>=1.0", "av<19"]
 
 [project.scripts]
 video-pipeline = "video_pipeline.cli:main"
@@ -38,5 +39,5 @@ plugins = ["pydantic.mypy"]
 exclude = ["^tests/"]
 
 [[tool.mypy.overrides]]
-module = ["noisereduce.*", "numpy.*", "yaml.*"]
+module = ["noisereduce.*", "numpy.*", "yaml.*", "faster_whisper.*"]
 ignore_missing_imports = true

@@ -8,6 +8,7 @@ from typing import Any, cast
 from video_pipeline.core.stage import Stage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
+from video_pipeline.stages.transcribe import TranscribeStage
 
 ENTRY_POINT_GROUP = "video_pipeline.stages"
 
@@ -63,5 +64,6 @@ def default_registry() -> StageRegistry:
     registry = StageRegistry()
     registry.register(IngestStage())
     registry.register(DenoiseStage())
+    registry.register(TranscribeStage())
     registry.load_entry_points()
     return registry

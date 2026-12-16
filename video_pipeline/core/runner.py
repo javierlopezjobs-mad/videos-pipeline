@@ -195,13 +195,20 @@ class Runner:
             for key in stage.outputs:
                 if key in ctx.artifacts:
                     continue
+                stem = key
                 if key.startswith("audio"):
                     extension = "wav"
                 elif key.startswith("video"):
                     extension = "mp4"
+                elif key.endswith("_srt"):
+                    extension = "srt"
+                    stem = key.removesuffix("_srt")
+                elif key.endswith("_vtt"):
+                    extension = "vtt"
+                    stem = key.removesuffix("_vtt")
                 else:
                     extension = "json"
-                ctx.set_artifact(key, ctx.stage_dir(position, name) / f"{key}.{extension}")
+                ctx.set_artifact(key, ctx.stage_dir(position, name) / f"{stem}.{extension}")
 
     def _print_plan(self, item: _PlannedStage, ctx: PipelineContext) -> None:
         self.console.print(f"[dim]{item.name}: planned[/dim]")

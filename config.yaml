@@ -4,10 +4,18 @@ workdir: runs/demo
 run_id: demo
 
 # Stages implemented so far; later stages are added to this list as they land.
-steps: [ingest, denoise]
+steps: [ingest, denoise, transcribe]
 
 denoise:
   # afftdn needs only ffmpeg. Set to deepfilternet (install `pip install -e ".[denoise]"`
   # plus DeepFilterNet) or noisereduce (included in the denoise extra) to compare.
   backend: afftdn
   strength: 0.75
+
+transcribe:
+  # Local faster-whisper model (Hugging Face id or local path); tiny/tiny.en download on first use.
+  model: tiny
+  # auto detects the language; set e.g. es/en to skip detection.
+  language: auto
+  beam_size: 5
+  word_timestamps: true
