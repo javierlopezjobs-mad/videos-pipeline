@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #F7F8FA;
+        --ink: #111827;
+        --muted: #6B7280;
+        --accent: #2563EB;
+        --card: #FFFFFF;
+        --line: #E5E7EB;
+        --danger: #DC2626;
+        --font-display: 'Outfit', sans-serif;
+        --font-body: 'Outfit', sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: var(--font-body);
+        color: var(--ink);
+      }
+      #root {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      .clip { position: absolute; }
+      .full { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+      .label {
+        font-family: var(--font-display);
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        color: var(--ink);
+      }
+      .body {
+        font-family: var(--font-body);
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 32px;
+        letter-spacing: 0;
+      }
+      .card-ui {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(17,24,39,0.10);
+      }
+      .source-block {
+        background: #FFFFFF;
+        border: 1px solid #D1D5DB;
+        border-radius: 12px;
+        padding: 24px 28px;
+        box-shadow: 0 8px 20px rgba(17,24,39,0.08);
+      }
+      .source-name {
+        font-size: 22px;
+        font-weight: 700;
+        color: #6B7280;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin-bottom: 14px;
+      }
+      .source-row {
+        font-size: 28px;
+        color: #374151;
+        margin-top: 8px;
+        font-weight: 500;
+      }
+      .missing { color: #DC2626; font-weight: 700; }
+      .ok { color: #059669; font-weight: 700; }
+      .pill {
+        display: inline-block;
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-size: 26px;
+        font-weight: 700;
+      }
+      .grain {
+        position: absolute; inset: 0; width: 1920px; height: 1080px;
+        pointer-events: none; opacity: 0.035;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      /* watch */
+      .watch-wrap { width: 420px; height: 520px; position: relative; }
+      .watch-shadow {
+        position: absolute; left: 70px; bottom: 30px; width: 280px; height: 40px;
+        background: radial-gradient(ellipse at center, rgba(17,24,39,0.22) 0%, rgba(17,24,39,0.0) 70%);
+        filter: blur(2px);
+      }
+      .watch-strap {
+        position: absolute; left: 155px; top: 0; width: 110px; height: 520px;
+        background: linear-gradient(180deg, #4B5563 0%, #374151 20%, #374151 80%, #4B5563 100%);
+        border-radius: 18px;
+      }
+      .watch-strap::before, .watch-strap::after {
+        content: ''; position: absolute; left: 10px; right: 10px; height: 6px; background: #6B7280; border-radius: 3px;
+      }
+      .watch-strap::before { top: 70px; box-shadow: 0 28px 0 #6B7280, 0 56px 0 #6B7280; }
+      .watch-strap::after { bottom: 70px; box-shadow: 0 -28px 0 #6B7280, 0 -56px 0 #6B7280; }
+      .watch-lug { position: absolute; left: 140px; width: 140px; height: 44px; background: #6B7280; border-radius: 6px; }
+      .watch-lug.top { top: 118px; }
+      .watch-lug.bottom { bottom: 118px; }
+      .watch-case {
+        position: absolute; left: 60px; top: 120px; width: 300px; height: 300px;
+        border-radius: 90px; background: linear-gradient(145deg, #374151, #111827);
+        box-shadow: 0 10px 24px rgba(17,24,39,0.25);
+      }
+      .watch-bezel {
+        position: absolute; left: 74px; top: 134px; width: 272px; height: 272px;
+        border-radius: 80px; background: #1F2937; border: 4px solid #4B5563;
+      }
+      .watch-face {
+        position: absolute; left: 96px; top: 156px; width: 228px; height: 228px;
+        border-radius: 68px; background: radial-gradient(circle at 35% 35%, #F9FAFB, #E5E7EB);
+        border: 2px solid #D1D5DB;
+      }
+      .watch-tick {
+        position: absolute; left: 208px; top: 166px; width: 4px; height: 14px; background: #374151;
+        transform-origin: 2px 104px;
+      }
+      .watch-hand-hour {
+        position: absolute; left: 206px; top: 220px; width: 8px; height: 60px; background: #111827;
+        border-radius: 4px; transform-origin: 4px 50px; transform: rotate(300deg);
+      }
+      .watch-hand-min {
+        position: absolute; left: 207px; top: 200px; width: 6px; height: 86px; background: #111827;
+        border-radius: 3px; transform-origin: 3px 70px; transform: rotate(60deg);
+      }
+      .watch-hand-sec {
+        position: absolute; left: 209px; top: 196px; width: 2px; height: 96px; background: #2563EB;
+        border-radius: 2px; transform-origin: 1px 74px; transform: rotate(150deg);
+      }
+      .watch-cap {
+        position: absolute; left: 202px; top: 262px; width: 16px; height: 16px; background: #2563EB; border-radius: 50%; border: 3px solid #111827;
+      }
+      .watch-crown {
+        position: absolute; right: 48px; top: 246px; width: 20px; height: 38px; background: #6B7280; border-radius: 4px;
+      }
+      .watch-label {
+        position: absolute; left: 96px; top: 220px; width: 228px; text-align: center;
+        font-size: 13px; font-weight: 700; letter-spacing: 0.2em; color: #6B7280;
+      }
+      /* app card */
+      .app-card {
+        width: 980px; min-height: 520px; padding: 44px 48px;
+        background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 20px;
+        box-shadow: 0 16px 40px rgba(17,24,39,0.10);
+      }
+      .app-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+      .app-title { font-size: 28px; font-weight: 700; color: #111827; }
+      .app-badge { font-size: 20px; font-weight: 700; color: #2563EB; background: #EFF6FF; padding: 10px 16px; border-radius: 8px; }
+      .field { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 0; border-bottom: 1px solid #EEF0F3; }
+      .field:last-child { border-bottom: none; }
+      .field-name { font-size: 28px; color: #6B7280; font-weight: 500; }
+      .field-value { font-size: 34px; color: #111827; font-weight: 700; }
+      .field-value.accent { color: #2563EB; }
+      .status-pill { padding: 10px 20px; border-radius: 8px; font-size: 28px; font-weight: 700; }
+      .status-stock { background: #ECFDF5; color: #059669; }
+      .status-reserved { background: #FFFBEB; color: #D97706; }
+      .status-sold { background: #EFF6FF; color: #2563EB; }
+      .cursor-dot {
+        position: absolute; width: 28px; height: 28px; border-radius: 50%;
+        background: rgba(37,99,235,0.15); border: 3px solid #2563EB;
+        box-shadow: 0 4px 10px rgba(37,99,235,0.25);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080">
+      <div id="bg" class="clip full" data-start="0" data-duration="30" data-track-index="0" style="z-index:0;">
+        <div class="full" style="background:#F7F8FA;"></div>
+        <div class="grain"></div>
+      </div>
+
+      <!-- HOOK -->
+      <div id="hook-title" class="clip" data-start="0.2" data-duration="3.2" data-track-index="2" style="left:0; top:790px; width:1920px; text-align:center; z-index:10;">
+        <div id="hook-title-inner" class="label" style="font-size:96px;">One premium product.</div>
+      </div>
+      <div id="hook-sub" class="clip" data-start="0.9" data-duration="2.5" data-track-index="2" style="left:0; top:900px; width:1920px; text-align:center; z-index:10;">
+        <div id="hook-sub-inner" class="body" style="font-size:36px; color:#6B7280;">Where does its info live?</div>
+      </div>
+
+      <!-- WATCH (persistent hero) -->
+      <div id="watch-clip" class="clip" data-start="0" data-duration="26.5" data-track-index="1" style="left:0; top:0; width:1920px; height:1080px; z-index:20;">
+        <div id="watch" class="watch-wrap" style="position:absolute; left:750px; top:180px; transform-origin: 210px 260px;">
+          <div class="watch-shadow"></div>
+          <div class="watch-strap"></div>
+          <div class="watch-lug top"></div>
+          <div class="watch-lug bottom"></div>
+          <div class="watch-case"></div>
+          <div class="watch-bezel"></div>
+          <div class="watch-face"></div>
+          <div class="watch-label" data-layout-ignore="true">PREMIUM</div>
+          <div class="watch-hand-hour"></div>
+          <div class="watch-hand-min"></div>
+          <div class="watch-hand-sec" id="watch-sec"></div>
+          <div class="watch-cap"></div>
+          <div class="watch-crown"></div>
+        </div>
+      </div>
+
+      <!-- TENSION: fragmented sources -->
+      <div id="tension-title" class="clip" data-start="3.2" data-duration="7.2" data-track-index="2" style="left:120px; top:100px; width:900px; z-index:10;">
+        <div id="tension-title-inner" class="label" style="font-size:72px;">Scattered across tools.</div>
+      </div>
+
+      <div id="src-sheet" class="clip" data-start="3.8" data-duration="6.8" data-track-index="3" style="left:140px; top:260px; width:420px; z-index:12;">
+        <div id="src-sheet-inner" class="source-block">
+          <div class="source-name" style="font-size:28px;">Spreadsheet</div>
+          <div class="source-row">Model: Black Edition</div>
+          <div class="source-row">Price: <span class="missing">?</span></div>
+          <div class="source-row">Warranty: <span class="missing">not tracked</span></div>
+        </div>
+      </div>
+
+      <div id="src-chat" class="clip" data-start="4.4" data-duration="6.2" data-track-index="3" style="left:1360px; top:260px; width:420px; z-index:12;">
+        <div id="src-chat-inner" class="source-block">
+          <div class="source-name" style="font-size:28px;">Chat</div>
+          <div class="source-row">"Is it available?"</div>
+          <div class="source-row">Price: <span class="missing">$2,200?</span></div>
+          <div class="source-row">Status: <span class="missing">maybe sold</span></div>
+        </div>
+      </div>
+
+      <div id="src-note" class="clip" data-start="5.0" data-duration="5.6" data-track-index="3" style="left:750px; top:760px; width:420px; z-index:12;">
+        <div id="src-note-inner" class="source-block">
+          <div class="source-name" style="font-size:28px;">Paper note</div>
+          <div class="source-row">Warranty: <span class="missing">18 mo?</span></div>
+          <div class="source-row">Buyer: <span class="missing">unknown</span></div>
+        </div>
+      </div>
+
+      <div id="tension-caption" class="clip" data-start="6.2" data-duration="4.2" data-track-index="2" style="left:120px; top:620px; width:520px; z-index:10;">
+        <div id="tension-caption-inner" class="body" style="font-size:34px; color:#6B7280;">Missing details. Conflicting answers. Slow replies.</div>
+      </div>
+
+      <!-- REVEAL -->
+      <div id="reveal-title" class="clip" data-start="11.0" data-duration="3.8" data-track-index="2" style="left:0; top:100px; width:1920px; text-align:center; z-index:30;">
+        <div id="reveal-title-inner" class="label" style="font-size:72px;">One tracker app.</div>
+      </div>
+
+      <div id="app-card-clip" class="clip" data-start="11.4" data-duration="15.0" data-track-index="3" style="left:700px; top:260px; width:980px; height:560px; z-index:25;">
+        <div id="app-card" class="app-card">
+          <div class="app-card-header">
+            <div class="app-title">Premium Watch — Black Edition</div>
+            <div class="app-badge" style="font-size:28px;">Product record</div>
+          </div>
+          <div class="field">
+            <div class="field-name">Price</div>
+            <div class="field-value" id="field-price">$2,400</div>
+          </div>
+          <div class="field">
+            <div class="field-name">Warranty</div>
+            <div class="field-value" id="field-warranty">18 months</div>
+          </div>
+          <div class="field">
+            <div class="field-name">Stock</div>
+            <div class="field-value" id="field-stock">1 unit</div>
+          </div>
+          <div class="field">
+            <div class="field-name">Status</div>
+            <div class="field-value"><span id="status-pill" class="status-pill status-stock">In stock</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="cursor-clip" class="clip" data-start="14.5" data-duration="7.5" data-track-index="4" style="left:0; top:0; width:1920px; height:1080px; z-index:40;">
+        <div id="cursor-dot" class="cursor-dot" style="position:absolute; left:1500px; top:700px;"></div>
+      </div>
+
+      <!-- PROOF labels -->
+      <div id="proof-caption" class="clip" data-start="14.6" data-duration="7.8" data-track-index="2" style="left:120px; top:860px; width:700px; z-index:30;">
+        <div id="proof-caption-inner" class="body" style="font-size:34px; color:#374151;">Update once. Find it instantly.</div>
+      </div>
+
+      <!-- PAYOFF -->
+      <div id="payoff-title" class="clip" data-start="22.8" data-duration="3.8" data-track-index="2" style="left:120px; top:140px; width:760px; z-index:30;">
+        <div id="payoff-title-inner" class="label" style="font-size:72px; line-height:1.1;">All details.<br><span style="color:#2563EB;">One place.</span></div>
+      </div>
+
+      <!-- CLAIM -->
+      <div id="claim-title" class="clip" data-start="26.0" data-duration="2.0" data-track-index="2" style="left:0; top:430px; width:1920px; text-align:center; z-index:50;">
+        <div id="claim-title-inner" class="label" style="font-size:84px; line-height:1.15;">Stop tracking pieces.<br><span style="color:#2563EB;">Track the product.</span></div>
+      </div>
+
+      <!-- END CARD -->
+      <div id="end-mark" class="clip" data-start="27.6" data-duration="2.4" data-track-index="2" style="left:0; top:420px; width:1920px; text-align:center; z-index:50;">
+        <div id="end-mark-inner" class="label" style="font-size:96px; letter-spacing:-0.02em;">Premium Tracker</div>
+      </div>
+      <div id="end-sub" class="clip" data-start="27.9" data-duration="2.1" data-track-index="2" style="left:0; top:540px; width:1920px; text-align:center; z-index:50;">
+        <div id="end-sub-inner" class="body" style="font-size:38px; color:#4B5563;">Know every product’s status.</div>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // HOOK: watch enters
+      tl.fromTo('#watch', { opacity: 1, scale: 0.92, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: 'power4.out' }, 0);
+      tl.fromTo('#hook-title-inner', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power4.out' }, 0.35);
+      tl.fromTo('#hook-sub-inner', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power4.out' }, 0.9);
+
+      // move watch to center-right and shrink slightly as tension starts
+      tl.to('#watch', { x: 0, y: 40, scale: 0.82, duration: 0.7, ease: 'power2.inOut' }, 2.6);
+      tl.to('#hook-title-inner', { opacity: 0, y: -20, duration: 0.25, ease: 'power3.in' }, 3.0);
+      tl.to('#hook-sub-inner', { opacity: 0, y: -10, duration: 0.2, ease: 'power3.in' }, 3.0);
+
+      // TENSION
+      tl.fromTo('#tension-title-inner', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power4.out' }, 3.3);
+      tl.fromTo('#src-sheet-inner', { opacity: 0, x: -40, y: 10 }, { opacity: 1, x: 0, y: 0, duration: 0.45, ease: 'power4.out' }, 3.8);
+      tl.fromTo('#src-chat-inner', { opacity: 0, x: 40, y: 10 }, { opacity: 1, x: 0, y: 0, duration: 0.45, ease: 'power4.out' }, 4.4);
+      tl.fromTo('#src-note-inner', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power4.out' }, 5.0);
+      tl.fromTo('#tension-caption-inner', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power4.out' }, 6.2);
+
+      // watch nudges toward sources (fragmented feeling)
+      tl.to('#watch', { x: -140, y: 70, duration: 0.5, ease: 'power2.inOut' }, 4.2);
+      tl.to('#watch', { x: 110, y: 60, duration: 0.5, ease: 'power2.inOut' }, 5.1);
+      tl.to('#watch', { x: 0, y: 120, duration: 0.5, ease: 'power2.inOut' }, 6.0);
+
+      // exit tension sources
+      tl.to('#tension-title-inner', { opacity: 0, y: -20, duration: 0.25, ease: 'power3.in' }, 9.8);
+      tl.to('#tension-caption-inner', { opacity: 0, duration: 0.2, ease: 'power3.in' }, 9.8);
+      tl.to('#src-sheet-inner', { opacity: 0, x: -30, scale: 0.96, duration: 0.35, ease: 'power3.in' }, 10.1);
+      tl.to('#src-chat-inner', { opacity: 0, x: 30, scale: 0.96, duration: 0.35, ease: 'power3.in' }, 10.2);
+      tl.to('#src-note-inner', { opacity: 0, y: 20, scale: 0.96, duration: 0.35, ease: 'power3.in' }, 10.3);
+
+      // REVEAL: watch moves into app card position
+      tl.fromTo('#reveal-title-inner', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power4.out' }, 11.0);
+      tl.to('#watch', { x: -580, y: 120, scale: 0.72, duration: 0.8, ease: 'power2.inOut' }, 10.8);
+      tl.fromTo('#app-card', { opacity: 0, x: 80, scale: 0.98 }, { opacity: 1, x: 0, scale: 1, duration: 0.6, ease: 'power4.out' }, 11.3);
+
+      // hide field values initially, then reveal
+      tl.set('#field-price', { opacity: 0, y: 8 }, 11.3);
+      tl.set('#field-warranty', { opacity: 0, y: 8 }, 11.3);
+      tl.set('#field-stock', { opacity: 0, y: 8 }, 11.3);
+      tl.set('#status-pill', { opacity: 0, scale: 0.9 }, 11.3);
+      tl.set('#cursor-dot', { opacity: 0 }, 11.3);
+
+      // PROOF: populate fields
+      tl.fromTo('#proof-caption-inner', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power4.out' }, 14.6);
+      tl.to('#field-price', { opacity: 1, y: 0, duration: 0.35, ease: 'power4.out' }, 14.8);
+      tl.fromTo('#cursor-dot', { opacity: 0, x: 0, y: 0 }, { opacity: 1, duration: 0.15, ease: 'power2.out' }, 14.8);
+      tl.to('#cursor-dot', { x: 20, y: -200, duration: 0.5, ease: 'power2.inOut' }, 15.2);
+      tl.to('#field-warranty', { opacity: 1, y: 0, duration: 0.35, ease: 'power4.out' }, 15.8);
+      tl.to('#cursor-dot', { x: 20, y: -110, duration: 0.45, ease: 'power2.inOut' }, 16.5);
+      tl.to('#field-stock', { opacity: 1, y: 0, duration: 0.35, ease: 'power4.out' }, 17.0);
+
+      // status changes: in stock -> reserved -> sold
+      tl.to('#cursor-dot', { x: 0, y: 0, duration: 0.5, ease: 'power2.inOut' }, 17.8);
+      tl.to('#status-pill', { opacity: 1, scale: 1, duration: 0.3, ease: 'power4.out' }, 18.3);
+      tl.to('#status-pill', { backgroundColor: '#FFFBEB', color: '#D97706', duration: 0.2, ease: 'power2.inOut' }, 19.6);
+      tl.call(() => { const el = document.getElementById('status-pill'); if (el) el.textContent = 'Reserved'; }, [], 19.6);
+      tl.to('#cursor-dot', { x: 20, y: 10, duration: 0.25, ease: 'power2.inOut' }, 19.4);
+      tl.to('#status-pill', { backgroundColor: '#EFF6FF', color: '#2563EB', duration: 0.2, ease: 'power2.inOut' }, 20.8);
+      tl.call(() => { const el = document.getElementById('status-pill'); if (el) el.textContent = 'Sold'; }, [], 20.8);
+      tl.to('#cursor-dot', { x: 40, y: 20, duration: 0.2, ease: 'power2.inOut' }, 20.6);
+      tl.to('#cursor-dot', { opacity: 0, duration: 0.2, ease: 'power2.in' }, 21.6);
+
+      // settle for payoff
+      tl.to('#proof-caption-inner', { opacity: 0, duration: 0.2, ease: 'power3.in' }, 22.4);
+      tl.to('#reveal-title-inner', { opacity: 0, duration: 0.2, ease: 'power3.in' }, 22.4);
+      tl.to('#watch', { x: -600, y: 140, scale: 0.68, duration: 0.7, ease: 'power2.inOut' }, 22.6);
+      tl.to('#app-card-clip', { x: 60, y: 30, duration: 0.7, ease: 'power2.inOut' }, 22.6);
+      tl.fromTo('#payoff-title-inner', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power4.out' }, 23.0);
+
+      // CLAIM transition: fade out product scene, show claim
+      tl.to('#payoff-title-inner', { opacity: 0, y: -16, duration: 0.25, ease: 'power3.in' }, 26.0);
+      tl.to('#app-card', { opacity: 0, y: -20, duration: 0.3, ease: 'power3.in' }, 26.0);
+      tl.to('#watch', { opacity: 0, y: -20, duration: 0.3, ease: 'power3.in' }, 26.0);
+      tl.fromTo('#claim-title-inner', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power4.out' }, 26.0);
+      tl.to('#claim-title-inner', { opacity: 0, y: -16, duration: 0.2, ease: 'power3.in' }, 27.9);
+
+      // END
+      tl.fromTo('#end-mark-inner', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power4.out' }, 27.6);
+      tl.fromTo('#end-sub-inner', { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power4.out' }, 27.9);
+
+      // subtle second hand motion (constant, linear) - decorative
+      tl.to('#watch-sec', { rotation: 270, transformOrigin: '1px 74px', duration: 30, ease: 'none' }, 0);
+
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
