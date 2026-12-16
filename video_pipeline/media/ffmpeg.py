@@ -187,6 +187,29 @@ def encode_video_command(source: Path, output: Path) -> list[str]:
     ]
 
 
+def mux_preview_command(video: Path, audio: Path, output: Path) -> list[str]:
+    return [
+        "-i",
+        str(video),
+        "-i",
+        str(audio),
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-shortest",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+
+
 def afftdn_command(
     source: Path, output: Path, strength: float, sample_rate: int = 48000
 ) -> list[str]:

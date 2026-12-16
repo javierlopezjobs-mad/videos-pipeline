@@ -7,8 +7,10 @@ import pytest
 from rich.console import Console
 
 from video_pipeline.config import PipelineConfig
+from video_pipeline.core import runner as runner_module
 from video_pipeline.core.context import CONTEXT_FILENAME, PipelineContext
 from video_pipeline.core.errors import PipelineError
+from video_pipeline.core.preview import preview_paths
 from video_pipeline.core.registry import StageRegistry
 from video_pipeline.core.runner import Runner, RunOptions
 from video_pipeline.stages.denoise import DenoiseStage
@@ -41,6 +43,25 @@ class FakeStage:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.name, encoding="utf-8")
         ctx.set_artifact(self.outputs[0], path)
+        return ctx
+
+
+class FakeMediaStage:
+    name = "media"
+    description = "fake stage producing audio and video"
+    inputs: tuple[str, ...] = ()
+    outputs: tuple[str, ...] = ("audio", "video")
+
+    def plan(self, ctx: PipelineContext) -> list[list[str]]:
+        return [["echo", self.name]]
+
+    def run(self, ctx: PipelineContext) -> PipelineContext:
+        directory = ctx.stage_dir(1, self.name)
+        directory.mkdir(parents=True, exist_ok=True)
+        for key, filename in (("audio", "audio.wav"), ("video", "video.mp4")):
+            path = directory / filename
+            path.write_bytes(b"media")
+            ctx.set_artifact(key, path)
         return ctx
 
 
@@ -124,3 +145,27 @@ def test_dry_run_does_not_execute(tmp_path: Path) -> None:
     assert stage.calls == 0
     assert "echo fake" in stream.getvalue()
     assert not (tmp_path / "work" / CONTEXT_FILENAME).is_file()
+
+
+def test_runner_records_preview_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = _config(tmp_path, ["media"])
+    runner, _, _ = _runner(config)
+    runner.registry.register(FakeMediaStage())
+
+    def fake_render(ctx: PipelineContext, position: int, name: str) -> dict[str, str]:
+        stage_preview, latest = preview_paths(ctx, position, name)
+        stage_preview.parent.mkdir(parents=True, exist_ok=True)
+        stage_preview.write_bytes(b"mp4")
+        latest.write_bytes(b"mp4")
+        ctx.set_artifact("preview", stage_preview)
+        ctx.set_artifact("latest_preview", latest)
+        return {
+            "preview": ctx.artifacts["preview"],
+            "latest_preview": ctx.artifacts["latest_preview"],
+        }
+
+    monkeypatch.setattr(runner_module, "render_preview", fake_render)
+    ctx = runner.run()
+    assert ctx.artifact_path("preview").is_file()
+    assert ctx.artifact_path("latest_preview").is_file()
+    assert {"preview", "latest_preview"} <= set(ctx.stages["media"].artifacts)

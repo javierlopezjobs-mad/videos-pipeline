@@ -23,6 +23,15 @@ Implement incrementally, one pipeline stage at a time. Each stage ships with con
 - [ ] 2.4 E2E: `video-pipeline run ... --only ingest,denoise` produces `audio_denoised.wav`; manually A/B the original vs denoised and confirm noise reduced without obvious speech clipping. (Artifacts generated; manual listening pending.)
 - [x] 2.5 Document denoise options and the A/B check in `README.md`.
 
+## 2A. Preview output after every stage
+Every implemented stage leaves a playable MP4 so results can be inspected immediately; later stages inherit this automatically via the runner.
+
+- [x] 2A.1 Add an ffmpeg mux helper that combines the current working video with the newest audio artifact into `NN_stage/output.mp4` and copies it to `runs/<id>/output.mp4` (latest preview).
+- [x] 2A.2 Integrate preview generation into the runner after every successful stage (and refresh the latest preview on cache hits), recording `preview`/`latest_preview` artifacts in `context.json`.
+- [x] 2A.3 Show the preview command in `--dry-run` and document per-stage vs latest preview paths in `README.md`.
+- [x] 2A.4 Unit tests: mux command construction, artifact selection, runner preview artifacts.
+- [x] 2A.5 E2E: ingest and denoise each produce `01_ingest/output.mp4` and `02_denoise/output.mp4` plus `runs/demo/output.mp4`, all with audio+video streams.
+
 ## 3. Stage 3 — Transcribe
 - [ ] 3.1 Implement `transcribe` stage (`faster-whisper`) emitting `transcript.json` (segments/words/confidence) and `transcript.srt/.vtt`.
 - [ ] 3.2 Unit tests: SRT/VTT formatting and segment mapping (fixture transcript, no model download).

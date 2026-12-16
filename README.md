@@ -62,6 +62,9 @@ video-pipeline run -c config.yaml --dry-run
 # inspect what is available / what a run produced
 video-pipeline list-stages
 video-pipeline show --workdir runs/demo
+
+# play the preview from the latest executed stage
+ffplay runs/demo/output.mp4
 ```
 
 `python -m video_pipeline ...` works as well. Source media is never modified; every artifact lives under `runs/<run-id>/` (or `workdir` from config). `context.json` records status, timing, artifact paths, warnings and hashes so unchanged stages can be skipped.
@@ -70,8 +73,10 @@ video-pipeline show --workdir runs/demo
 
 | Stage | Directory | Files |
 | --- | --- | --- |
-| ingest | `01_ingest/` | `audio.wav` (48 kHz WAV), `video.mp4` (working copy), `probe.json` |
-| denoise | `02_denoise/` | `audio_denoised.wav`, plus the ffmpeg/CLI log in `logs/` |
+| ingest | `01_ingest/` | `audio.wav` (48 kHz WAV), `video.mp4` (working copy, no audio), `probe.json`, `output.mp4` (playable preview) |
+| denoise | `02_denoise/` | `audio_denoised.wav`, `output.mp4` (playable preview with denoised audio), plus the ffmpeg/CLI log in `logs/` |
+
+After **every** stage the runner also updates `runs/demo/output.mp4` with the latest playable preview (current best video + current best audio). Per-stage `NN_stage/output.mp4` files are kept so you can compare steps; the runner copies the stage just executed to the latest path, including on cached re-runs. `context.json` records both as the `preview` and `latest_preview` artifacts. A final `out/cleaned.mp4` is still reserved for the render stage (not implemented yet).
 
 ## Denoise options
 
@@ -89,9 +94,12 @@ The sample config uses `afftdn` so it works with just ffmpeg. Change `backend` t
 
 ### Manual A/B check (stage 2 verification)
 
-After `video-pipeline run -c config.yaml`, compare the original and cleaned speech:
+After `video-pipeline run -c config.yaml`, compare the playable MP4 previews or the raw WAV files:
 
 ```bash
+ffplay runs/demo/01_ingest/output.mp4
+ffplay runs/demo/02_denoise/output.mp4
+# or just the audio:
 ffplay runs/demo/01_ingest/audio.wav
 ffplay runs/demo/02_denoise/audio_denoised.wav
 ```

@@ -14,6 +14,7 @@ from rich.console import Console
 from video_pipeline.config import PipelineConfig, stage_config_hash
 from video_pipeline.core.context import CONTEXT_FILENAME, PipelineContext, StageRecord
 from video_pipeline.core.errors import PipelineError
+from video_pipeline.core.preview import preview_command, promote_preview, render_preview
 from video_pipeline.core.registry import StageRegistry
 from video_pipeline.core.stage import Stage
 from video_pipeline.core.time import utcnow
@@ -103,6 +104,13 @@ class Runner:
                 and all(ctx.artifact_path(key).is_file() for key in item.stage.outputs)
             )
             if reusable and not self.options.force:
+                try:
+                    artifacts = promote_preview(ctx, item.position, item.name)
+                except Exception as exc:
+                    raise PipelineError(f"stage '{item.name}' preview failed: {exc}") from exc
+                if record is not None:
+                    record.artifacts.update(artifacts)
+                ctx.save()
                 self.console.print(f"[dim]{item.name}: cached, skipped[/dim]")
                 continue
             self._execute(ctx, item, config_hash, inputs_hash)
@@ -130,9 +138,11 @@ class Runner:
         )
         ctx.stages[name] = record
         ctx.save()
+        preview_artifacts: dict[str, str] = {}
         self.console.print(f"[cyan]{name}[/cyan]: running")
         try:
             stage.run(ctx)
+            preview_artifacts = render_preview(ctx, item.position, name)
         except Exception as exc:
             record.status = "failed"
             record.error = str(exc)
@@ -146,6 +156,7 @@ class Runner:
         record.artifacts = {
             key: ctx.artifacts[key] for key in stage.outputs if key in ctx.artifacts
         }
+        record.artifacts.update(preview_artifacts)
         ctx.save()
         artifacts = ", ".join(record.artifacts) or "none"
         self.console.print(f"[green]{name}[/green]: ok ({record.duration_ms:.0f} ms) — {artifacts}")
@@ -203,3 +214,6 @@ class Runner:
             self.console.print(
                 f"  {' '.join(str(part) for part in command)}", emoji=False, markup=False
             )
+        preview = preview_command(ctx, item.position, item.name, require_files=False)
+        if preview is not None:
+            self.console.print(f"  preview: {' '.join(preview)}", emoji=False, markup=False)
