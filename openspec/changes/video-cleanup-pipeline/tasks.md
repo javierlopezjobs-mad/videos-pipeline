@@ -3,25 +3,25 @@
 Implement incrementally, one pipeline stage at a time. Each stage ships with config, a runnable CLI path, and an end-to-end smoke test on a real (short) sample clip before moving to the next.
 
 ## 0. Project bootstrap (prerequisite)
-- [ ] 0.1 Scaffold Python project (`pyproject.toml`, `video_pipeline/` package, `tests/`, `.gitignore` for runs/cache/models/.env) and console script `video-pipeline`.
-- [ ] 0.2 Add dev tooling config (`ruff`, `pyright` or `mypy`) and a minimal `README.md` (setup, ffmpeg requirement, run commands).
-- [ ] 0.3 Add `.vscode/launch.json` debug configs (run full pipeline, run single stage via `--only`).
-- [ ] 0.4 Add a small sample/fixture clip reference and a `runs/` working-dir convention; confirm `ffmpeg`/`ffprobe` present.
-- [ ] 0.5 Verify: `ruff` + typecheck pass; `video-pipeline --help` runs.
+- [x] 0.1 Scaffold Python project (`pyproject.toml`, `video_pipeline/` package, `tests/`, `.gitignore` for runs/cache/models/.env) and console script `video-pipeline`.
+- [x] 0.2 Add dev tooling config (`ruff`, `pyright` or `mypy`) and a minimal `README.md` (setup, ffmpeg requirement, run commands).
+- [x] 0.3 Add `.vscode/launch.json` debug configs (run full pipeline, run single stage via `--only`).
+- [x] 0.4 Add a small sample/fixture clip reference and a `runs/` working-dir convention; confirm `ffmpeg`/`ffprobe` present (static-ffmpeg fallback added for hosts without system binaries).
+- [x] 0.5 Verify: `ruff` + typecheck pass; `video-pipeline --help` runs.
 
 ## 1. Stage 1 — Ingest (foundation)
-- [ ] 1.1 Implement core `Stage` protocol, `PipelineContext`, `StageRegistry`, `Runner` (sequential, per-stage context persist, `--only/--from/--force`, `list-stages`).
-- [ ] 1.2 Implement config loading/validation (Pydantic, YAML/JSON) and the base step list.
-- [ ] 1.3 Implement `ingest` stage (ffprobe metadata, normalize to 48k WAV + working mp4, emit `probe.json`).
-- [ ] 1.4 Unit tests: registry resolution, config validation/reject-unknown-keys, context persist/resume.
-- [ ] 1.5 E2E: `video-pipeline run -c config.yaml --only ingest --input videoSharingTasting.mp4` produces `runs/<id>/01_ingest/{audio.wav,video.mp4,probe.json}`; re-run skips (cache) and `--force` re-executes.
+- [x] 1.1 Implement core `Stage` protocol, `PipelineContext`, `StageRegistry`, `Runner` (sequential, per-stage context persist, `--only/--from/--force`, `list-stages`).
+- [x] 1.2 Implement config loading/validation (Pydantic, YAML/JSON) and the base step list.
+- [x] 1.3 Implement `ingest` stage (ffprobe metadata, normalize to 48k WAV + working mp4, emit `probe.json`).
+- [x] 1.4 Unit tests: registry resolution, config validation/reject-unknown-keys, context persist/resume.
+- [x] 1.5 E2E: `video-pipeline run -c config.yaml --only ingest --input videoSharingTasting.mp4` produces `runs/<id>/01_ingest/{audio.wav,video.mp4,probe.json}`; re-run skips (cache) and `--force` re-executes.
 
 ## 2. Stage 2 — Denoise (first value)
-- [ ] 2.1 Implement ffmpeg helpers in `media/ffmpeg.py` (run/log commands, stream copy/encode helpers).
-- [ ] 2.2 Implement `denoise` stage with selectable backend (`deepfilternet` default, `noisereduce`, `afftdn` fallback) + strength config.
-- [ ] 2.3 Unit tests: backend selection/config, ffmpeg command construction (mocked subprocess, no GPU).
-- [ ] 2.4 E2E: `video-pipeline run ... --only ingest,denoise` produces `audio_denoised.wav`; manually A/B the original vs denoised and confirm noise reduced without obvious speech clipping.
-- [ ] 2.5 Document denoise options and the A/B check in `README.md`.
+- [x] 2.1 Implement ffmpeg helpers in `media/ffmpeg.py` (run/log commands, stream copy/encode helpers).
+- [x] 2.2 Implement `denoise` stage with selectable backend (`deepfilternet` default, `noisereduce`, `afftdn` fallback) + strength config.
+- [x] 2.3 Unit tests: backend selection/config, ffmpeg command construction (mocked subprocess, no GPU).
+- [ ] 2.4 E2E: `video-pipeline run ... --only ingest,denoise` produces `audio_denoised.wav`; manually A/B the original vs denoised and confirm noise reduced without obvious speech clipping. (Artifacts generated; manual listening pending.)
+- [x] 2.5 Document denoise options and the A/B check in `README.md`.
 
 ## 3. Stage 3 — Transcribe
 - [ ] 3.1 Implement `transcribe` stage (`faster-whisper`) emitting `transcript.json` (segments/words/confidence) and `transcript.srt/.vtt`.

@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from video_pipeline.config import ConfigError, PipelineConfig, load_config, stage_config_hash
+
+
+def _write(tmp_path: Path, payload: dict[str, object]) -> Path:
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+    return path
+
+
+def test_load_config_defaults(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4"})
+    config = load_config(path)
+    assert config.steps == ["ingest", "denoise"]
+    assert config.denoise.backend == "deepfilternet"
+    assert config.denoise.strength == 0.75
+
+
+def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "typo_option": True})
+    with pytest.raises(ConfigError, match="typo_option"):
+        load_config(path)
+
+
+def test_load_config_accepts_future_stage_sections(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "transcribe": {"model": "small"}})
+    assert load_config(path).transcribe == {"model": "small"}
+
+
+def test_denoise_strength_bounds(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "denoise": {"strength": 1.5}})
+    with pytest.raises(ConfigError, match="strength"):
+        load_config(path)
+
+
+def test_config_hash_tracks_relevant_settings() -> None:
+    base = PipelineConfig(input=Path("a.mp4"))
+    changed = PipelineConfig(input=Path("b.mp4"))
+    denoise = base.denoise.model_copy(update={"strength": 0.2})
+    denoised = base.model_copy(update={"denoise": denoise})
+    assert stage_config_hash(base, "ingest") != stage_config_hash(changed, "ingest")
+    assert stage_config_hash(base, "denoise") != stage_config_hash(denoised, "denoise")
+    assert stage_config_hash(base, "ingest") != stage_config_hash(base, "denoise")

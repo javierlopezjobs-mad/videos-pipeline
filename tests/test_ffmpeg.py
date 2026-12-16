@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from video_pipeline.media import ffmpeg
+
+
+def test_command_builders(tmp_path: Path) -> None:
+    source = tmp_path / "in.mp4"
+    output = tmp_path / "out.wav"
+    probe = ffmpeg.probe_command("ffprobe", source)
+    assert probe[1:3] == ["-v", "error"]
+    assert probe[-1] == str(source)
+    assert "-ar" in ffmpeg.extract_audio_command(source, output)
+    assert "48000" in ffmpeg.extract_audio_command(source, output)
+    assert "copy" in ffmpeg.copy_video_command(source, output)
+    assert "libx264" in ffmpeg.encode_video_command(source, output)
+    afftdn = ffmpeg.afftdn_command(source, output, 0.5)
+    assert "afftdn=nr=20" in afftdn
+    assert ffmpeg.deepfilternet_command("deepFilter", source, tmp_path, 15)[1] == str(source)
+
+
+def test_run_ffmpeg_logs_and_uses_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(ffmpeg.subprocess, "run", fake_run)
+    monkeypatch.setattr(ffmpeg.shutil, "which", lambda name: f"/usr/bin/{name}")
+    log = tmp_path / "logs" / "ingest.log"
+    result = ffmpeg.run_ffmpeg(["-i", "in.mp4", "out.wav"], ffmpeg_bin="my-ffmpeg", log_file=log)
+    assert result.returncode == 0
+    assert calls[0][0] == "my-ffmpeg"
+    assert "-y" in calls[0]
+    assert "my-ffmpeg" in log.read_text(encoding="utf-8")
+
+
+def test_run_command_raises_on_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 1, "", "boom")
+
+    monkeypatch.setattr(ffmpeg.subprocess, "run", fake_run)
+    with pytest.raises(ffmpeg.FFmpegError, match="boom"):
+        ffmpeg.run_command(["false"])
+
+
+def test_resolve_tool_honors_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FFPROBE_BIN", "/custom/ffprobe")
+    assert ffmpeg.probe_command("ffprobe", Path("in.mp4"))[0] == "/custom/ffprobe"

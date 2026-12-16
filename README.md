@@ -3,45 +3,112 @@
 Local, free Python pipeline to clean up talking-head/source videos: denoise speech, cut dead air, optionally change/replace voice (RVC or TTS), translate narration, add subtitles, and mix background music.
 
 ## Status
-OpenSpec proposal/design in `openspec/changes/video-cleanup-pipeline/`. Implementation follows `tasks.md` (stage by stage, each with E2E verification).
 
-## Planned pipeline (config-driven, plugin stages)
-`ingest → denoise → transcribe → cut → voice → translate → subtitles → mix → render`
+Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise)**. Later stages (transcribe, cut, voice, translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists only `ingest` and `denoise`.
 
-- **denoise**: DeepFilterNet (default) / `noisereduce` / ffmpeg `afftdn`
-- **cut**: silence/VAD + reviewable `cuts.json` (non-destructive)
-- **voice**: `keep` (default) | `rvc` timbre conversion | `tts` (Kokoro/Piper, re-narration)
-- **translate**: Argos Translate / NLLB-200 (offline) for target-language TTS/subs
-- **subtitles**: SRT/VTT, soft-mux or burn-in
-- **mix/render**: BGM sidechain ducking + loudnorm MP4
+Implementation follows `tasks.md` stage by stage, with an E2E check after each stage.
 
 ## Requirements
-- Python 3.11+
-- `ffmpeg` / `ffprobe` on PATH
 
-## Setup (once implemented)
+- Python 3.11+
+- `ffmpeg` / `ffprobe` on PATH, **or** the `static-ffmpeg` dev dependency (installed by `.[dev]`), which downloads static binaries once on first use.
+- No GPU required for the implemented stages.
+
+## Setup
+
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
-## Usage (planned)
+Optional denoise backends:
+
 ```bash
-# full run
+# noisereduce (numpy/scipy) backend
+python -m pip install -e ".[denoise]"
+
+# DeepFilterNet CLI (model weights download on first use and are cached)
+python -m pip install deepfilternet
+```
+
+To use a system ffmpeg instead of the static fallback:
+
+```bash
+sudo apt install ffmpeg          # e.g. Ubuntu/Debian
+# or point the pipeline at existing binaries:
+export FFMPEG_BIN=/path/to/ffmpeg
+export FFPROBE_BIN=/path/to/ffprobe
+```
+
+## Usage
+
+The sample `config.yaml` processes `videoSharingTasting.mp4` into `runs/demo/`:
+
+```bash
+# both implemented stages (cached stages are skipped on re-run)
 video-pipeline run -c config.yaml
 
-# stage-by-stage (implement/test incrementally)
-video-pipeline run -c config.yaml --only ingest,denoise
-video-pipeline run -c config.yaml --only ingest,denoise,transcribe,cut
-video-pipeline run --from subtitles -c config.yaml
+# stage 1 only, with a different input
+video-pipeline run -c config.yaml --only ingest --input videoSharingTasting.mp4
+
+# stage 2 from cached ingest artifacts
+video-pipeline run -c config.yaml --only denoise
+
+# re-run regardless of cache / preview resolved stages and commands
+video-pipeline run -c config.yaml --force
+video-pipeline run -c config.yaml --dry-run
+
+# inspect what is available / what a run produced
 video-pipeline list-stages
+video-pipeline show --workdir runs/demo
 ```
 
-## Config
-See `openspec/changes/video-cleanup-pipeline/design.md` for the full config schema and per-stage options.
+`python -m video_pipeline ...` works as well. Source media is never modified; every artifact lives under `runs/<run-id>/` (or `workdir` from config). `context.json` records status, timing, artifact paths, warnings and hashes so unchanged stages can be skipped.
+
+## Stage artifacts
+
+| Stage | Directory | Files |
+| --- | --- | --- |
+| ingest | `01_ingest/` | `audio.wav` (48 kHz WAV), `video.mp4` (working copy), `probe.json` |
+| denoise | `02_denoise/` | `audio_denoised.wav`, plus the ffmpeg/CLI log in `logs/` |
+
+## Denoise options
+
+```yaml
+denoise:
+  backend: afftdn      # deepfilternet | noisereduce | afftdn
+  strength: 0.75       # 0.0–1.0
+```
+
+- `deepfilternet` (default in code when no backend is configured): DeepFilterNet3 via the `deepFilter` CLI; `strength` maps to the CLI attenuation limit in dB. Requires `pip install deepfilternet`; model weights download on first use.
+- `noisereduce`: in-process spectral gating; `strength` is `prop_decrease`. Requires `pip install -e ".[denoise]"`.
+- `afftdn`: ffmpeg-only fallback; `strength` maps to the `afftdn=nr=<dB>` noise-reduction amount.
+
+The sample config uses `afftdn` so it works with just ffmpeg. Change `backend` to compare quality. A missing dependency fails with a clear install hint rather than silently falling back.
+
+### Manual A/B check (stage 2 verification)
+
+After `video-pipeline run -c config.yaml`, compare the original and cleaned speech:
+
+```bash
+ffplay runs/demo/01_ingest/audio.wav
+ffplay runs/demo/02_denoise/audio_denoised.wav
+```
+
+Listen for reduced background noise/hiss without obvious speech clipping or a "watery" artifacts; try `strength: 0.5` and `0.9` to compare. The original is always retained at `01_ingest/audio.wav`. With `--force` you can regenerate variants into the same paths.
+
+## Tests and static checks
+
+```bash
+python -m pytest -q     # unit tests + E2E (E2E skips if ffmpeg/sample unavailable)
+ruff check .
+ruff format --check .
+mypy video_pipeline
+```
 
 ## Notes
+
 - Runs fully local/free; model weights download on first use and are cached (not committed).
 - Voice cloning/conversion requires a rights-cleared, user-supplied voice/model and consent.
-- Source media is never overwritten; intermediates live under `runs/`.
+- `runs/`, caches, models, `.env` and media outputs are gitignored.

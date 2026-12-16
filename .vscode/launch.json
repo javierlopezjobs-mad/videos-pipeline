@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Pipeline: full run",
+      "name": "Pipeline: ingest + denoise (stages 1-2)",
       "type": "debugpy",
       "request": "launch",
       "module": "video_pipeline.cli",
@@ -12,41 +12,31 @@
       "justMyCode": true
     },
     {
-      "name": "Pipeline: denoise only (stage 2)",
+      "name": "Pipeline: ingest only (stage 1)",
       "type": "debugpy",
       "request": "launch",
       "module": "video_pipeline.cli",
-      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise"],
+      "args": ["run", "-c", "config.yaml", "--only", "ingest"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
     },
     {
-      "name": "Pipeline: through cut (stages 1-4)",
+      "name": "Pipeline: denoise only, force (stage 2)",
       "type": "debugpy",
       "request": "launch",
       "module": "video_pipeline.cli",
-      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise,transcribe,cut"],
+      "args": ["run", "-c", "config.yaml", "--only", "denoise", "--force"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
     },
     {
-      "name": "Pipeline: subtitles only",
+      "name": "Pipeline: dry run",
       "type": "debugpy",
       "request": "launch",
       "module": "video_pipeline.cli",
-      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise,transcribe,subtitles"],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "justMyCode": true
-    },
-    {
-      "name": "Pipeline: translate + tts",
-      "type": "debugpy",
-      "request": "launch",
-      "module": "video_pipeline.cli",
-      "args": ["run", "-c", "config.yaml", "--only", "ingest,denoise,transcribe,cut,translate,voice"],
+      "args": ["run", "-c", "config.yaml", "--dry-run"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
@@ -57,6 +47,16 @@
       "request": "launch",
       "module": "video_pipeline.cli",
       "args": ["list-stages"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: show demo run",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["show", "--workdir", "runs/demo"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
