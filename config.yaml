@@ -4,7 +4,7 @@ workdir: runs/demo
 run_id: demo
 
 # Stages implemented so far; later stages are added to this list as they land.
-steps: [ingest, denoise, transcribe, cut]
+steps: [ingest, denoise, transcribe, cut, voice]
 
 denoise:
   # afftdn needs only ffmpeg. Set to deepfilternet (install `pip install -e ".[denoise]"`
@@ -31,3 +31,16 @@ cut:
   trim_silent_tail: true
   tail_padding: 0.3
   fade_out: 0.3
+
+voice:
+  mode: keep
+  transcript_artifact: transcript
+  tts:
+    engine: kokoro
+    voice: af_heart
+    language: a
+    speed: 1.0
+    max_tempo_shift: 0.25
+    drift_tolerance: 0.15
+  rvc:
+    command: []

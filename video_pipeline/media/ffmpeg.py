@@ -74,6 +74,7 @@ def run_command(
     log_file: Path | None = None,
     capture_output: bool = False,
     check: bool = True,
+    input: str | None = None,
 ) -> CommandResult:
     argv = list(args)
     _log_command(log_file, argv)
@@ -83,6 +84,7 @@ def run_command(
             check=False,
             capture_output=capture_output,
             text=True,
+            input=input,
         )
     except OSError as exc:
         raise FFmpegError(f"cannot execute {shlex.join(argv)}: {exc}") from exc

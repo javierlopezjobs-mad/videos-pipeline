@@ -196,7 +196,9 @@ class Runner:
                 if key in ctx.artifacts:
                     continue
                 stem = key
-                if key.startswith("audio"):
+                if key == "voice":
+                    extension = "wav"
+                elif key.startswith("audio"):
                     extension = "wav"
                 elif key.startswith("video"):
                     extension = "mp4"

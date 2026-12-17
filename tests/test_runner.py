@@ -17,6 +17,7 @@ from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
 from video_pipeline.stages.transcribe import TranscribeStage
+from video_pipeline.stages.voice import VoiceStage
 
 
 class FakeStage:
@@ -169,6 +170,16 @@ def test_predicted_cut_artifact_names(tmp_path: Path) -> None:
     assert ctx.artifact_path("cuts").name == "cuts.json"
     assert ctx.artifact_path("audio_cut").name == "audio_cut.wav"
     assert ctx.artifact_path("video_cut").name == "video_cut.mp4"
+
+
+def test_predicted_voice_artifact_names(tmp_path: Path) -> None:
+    config = _config(tmp_path, ["voice"])
+    runner, _, _ = _runner(config)
+    runner.registry.register(VoiceStage())
+    ctx = PipelineContext.create(config, config.workdir or tmp_path, "demo")
+    runner._predict_artifacts(ctx)
+    assert ctx.artifact_path("voice").name == "voice.wav"
+    assert ctx.artifact_path("voice_report").name == "voice_report.json"
 
 
 def test_runner_records_preview_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -12,6 +12,7 @@ import yaml
 
 from video_pipeline.cli import main
 from video_pipeline.media import ffmpeg
+from video_pipeline.media import tts as tts_media
 
 SAMPLE = Path(__file__).resolve().parents[1] / "videoSharingTasting.mp4"
 
@@ -298,3 +299,75 @@ def test_e2e_cut_with_editable_plan(tmp_path: Path) -> None:
     reapplied = _duration(work / "03_cut" / "video_cut.mp4")
     assert reapplied >= source_duration - 0.3
     assert _has_av(work / "03_cut" / "video_cut.mp4")
+
+
+def test_e2e_voice_keep(tmp_path: Path) -> None:
+    clip = _short_clip(tmp_path)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.safe_dump(
+            {
+                "input": str(clip),
+                "workdir": str(tmp_path / "work" / "demo"),
+                "run_id": "demo",
+                "steps": ["ingest", "denoise", "cut", "voice"],
+                "ffmpeg_bin": FFMPEG,
+                "ffprobe_bin": FFPROBE,
+                "denoise": {"backend": "afftdn", "strength": 0.75},
+                "voice": {"mode": "keep"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert main(["run", "-c", str(config_path)]) == 0
+    work = tmp_path / "work" / "demo"
+    voice = work / "04_voice" / "voice.wav"
+    assert voice.is_file()
+    assert voice.read_bytes() == (work / "03_cut" / "audio_cut.wav").read_bytes()
+    assert (work / "04_voice" / "voice_report.json").is_file()
+    assert _has_av(work / "04_voice" / "output.mp4")
+
+
+@pytest.mark.skipif(not HAS_FASTER_WHISPER, reason="requires faster-whisper")
+def test_e2e_voice_tts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeEngine:
+        def synthesize(self, text: str, output: Path) -> None:
+            assert text
+            tts_media.write_silence(output, 0.3, 24000)
+
+    monkeypatch.setattr(tts_media, "resolve_engine", lambda config: FakeEngine())
+    clip = _short_clip(tmp_path)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.safe_dump(
+            {
+                "input": str(clip),
+                "workdir": str(tmp_path / "work" / "demo"),
+                "run_id": "demo",
+                "steps": ["ingest", "denoise", "transcribe", "cut", "voice"],
+                "ffmpeg_bin": FFMPEG,
+                "ffprobe_bin": FFPROBE,
+                "denoise": {"backend": "afftdn", "strength": 0.75},
+                "transcribe": {"model": "tiny", "language": "es", "beam_size": 1},
+                "voice": {"mode": "tts", "tts": {"engine": "kokoro"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert main(["run", "-c", str(config_path)]) == 0
+    work = tmp_path / "work" / "demo"
+    transcript_path = work / "03_transcribe" / "transcript.json"
+    transcript = json.loads(transcript_path.read_text(encoding="utf-8"))
+    assert transcript["segments"]
+    transcript["segments"][0]["text"] = "Hola editado"
+    transcript_path.write_text(json.dumps(transcript, indent=2) + "\n", encoding="utf-8")
+
+    assert main(["run", "-c", str(config_path), "--only", "voice", "--force"]) == 0
+    voice = work / "05_voice" / "voice.wav"
+    assert voice.is_file()
+    report = json.loads((work / "05_voice" / "voice_report.json").read_text(encoding="utf-8"))
+    assert report["mode"] == "tts"
+    assert report["segments"]
+    assert report["segments"][0]["text"] == "Hola editado"
+    assert report["needs_review"] > 0
+    assert _has_av(work / "05_voice" / "output.mp4")

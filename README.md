@@ -4,7 +4,7 @@ Local, free Python pipeline to clean up talking-head/source videos: denoise spee
 
 ## Status
 
-Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut)**. Later stages (voice, translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists `ingest`, `denoise`, `transcribe`, and `cut`.
+Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut), stage 5 (voice: keep/TTS/RVC)**. Later stages (translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists `ingest`, `denoise`, `transcribe`, `cut`, and `voice`.
 
 Implementation follows `tasks.md` stage by stage, with an E2E check after each stage.
 
@@ -34,6 +34,12 @@ python -m pip install deepfilternet
 
 # transcription only (faster-whisper + compatible PyAV)
 python -m pip install -e ".[transcribe]"
+
+# Kokoro TTS engine
+python -m pip install -e ".[tts]"
+
+# Piper TTS engine (install the CLI/binary separately, e.g. pip install piper-tts)
+export PIPER_BIN=/path/to/piper
 ```
 
 `.[dev]` already includes the transcription dependency.
@@ -68,6 +74,9 @@ video-pipeline run -c config.yaml --only cut
 $EDITOR runs/demo/04_cut/cuts.json
 video-pipeline run -c config.yaml --only cut --force
 
+# stage 5 from cached cut artifacts; edit transcript first for TTS re-narration
+video-pipeline run -c config.yaml --only voice --force
+
 # re-run regardless of cache / preview resolved stages and commands
 video-pipeline run -c config.yaml --force
 video-pipeline run -c config.yaml --dry-run
@@ -90,6 +99,7 @@ ffplay runs/demo/output.mp4
 | denoise | `02_denoise/` | `audio_denoised.wav`, `output.mp4` (playable preview with denoised audio), plus the ffmpeg/CLI log in `logs/` |
 | transcribe | `03_transcribe/` | `transcript.json` (segments/words/timestamps/confidence), `transcript.srt`, `transcript.vtt`, `output.mp4` (preview) |
 | cut | `04_cut/` | `cuts.json` (editable keep/remove ranges with reasons), `audio_cut.wav`, `video_cut.mp4`, `output.mp4` (preview) |
+| voice | `05_voice/` | `voice.wav`, `voice_report.json` (mode/drift/review), `output.mp4` (preview with new voice) |
 
 After **every** stage the runner also updates `runs/demo/output.mp4` with the latest playable preview (current best video + current best audio). Per-stage `NN_stage/output.mp4` files are kept so you can compare steps; the runner copies the stage just executed to the latest path, including on cached re-runs. `context.json` records both as the `preview` and `latest_preview` artifacts. A final `out/cleaned.mp4` is still reserved for the render stage (not implemented yet).
 
@@ -136,6 +146,32 @@ cut:
 ```
 
 `cut` runs ffmpeg `silencedetect` on `audio_denoised.wav`, builds an editable `cuts.json`, then trims/concatenates video and audio in lockstep into `video_cut.mp4` and `audio_cut.wav`. The default `-30 dB` threshold is much more effective than `-38 dB` on denoised audio, which has a raised noise floor. `trim_silent_tail` also removes the tail after the last transcript speech segment, which handles a frozen/held final frame after the speaker finishes; `fade_out` softens the final held frame so the cut does not look abruptly stopped. Set `fade_out: 0` to disable it. `filler_patterns` are matched against transcript words (or whole segments when no word timestamps exist) from stage 3. The plan is reused on later runs; after editing it, use `--only cut --force` to re-apply it. Changing cut settings regenerates the plan automatically; `rebuild_plan: true` forces regeneration with unchanged settings. The original media is never overwritten.
+
+## Voice options
+
+```yaml
+voice:
+  mode: keep              # keep | tts | rvc
+  transcript_artifact: transcript
+  tts:
+    engine: kokoro        # kokoro | piper
+    voice: af_heart
+    language: a
+    speed: 1.0
+    max_tempo_shift: 0.25
+    drift_tolerance: 0.15
+    # piper requires:
+    # piper_model: /path/to/model.onnx
+    # piper_bin: piper
+  rvc:
+    command: []           # e.g. ["rvc", "--model", "{model}", "--input", "{input}", "--output", "{output}"]
+    model_path: null
+    index_path: null
+    pitch: 0
+    f0_method: rmvpe
+```
+
+`keep` copies `audio_cut.wav` to `voice.wav` unchanged. `tts` maps transcript segments onto the cut timeline, renders each segment with Kokoro or Piper, applies bounded `atempo` plus pad/trim to fit the slot, and writes per-segment drift/review flags to `voice_report.json`; `transcript_artifact: transcript_translated` will consume stage 6 output when configured. Excessive drift warns but does not fail the run. `rvc` runs a user-supplied command with `{input}`, `{output}`, `{model}`, `{index}`, `{pitch}`, and `{f0}` placeholders and reports timing drift. Preview selection prefers `voice.wav` automatically.
 
 ### Manual A/B check (stage 2 verification)
 

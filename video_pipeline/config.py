@@ -52,6 +52,47 @@ class CutConfig(BaseModel):
     fade_out: float = Field(default=0.3, ge=0.0)
 
 
+class TTSConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    engine: Literal["kokoro", "piper"] = "kokoro"
+    voice: str = "af_heart"
+    language: str = "a"
+    speed: float = Field(default=1.0, gt=0.0)
+    sample_rate: int = Field(default=24000, gt=0)
+    piper_model: Path | None = None
+    piper_bin: str = "piper"
+    max_tempo_shift: float = Field(default=0.25, gt=0.0, le=1.0)
+    drift_tolerance: float = Field(default=0.15, gt=0.0)
+
+    @field_validator("voice", "language")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+
+class RVCConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    command: list[str] = Field(default_factory=list)
+    model_path: Path | None = None
+    index_path: Path | None = None
+    pitch: int = 0
+    f0_method: str = "rmvpe"
+    drift_tolerance: float = Field(default=0.02, gt=0.0)
+
+
+class VoiceConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["keep", "rvc", "tts"] = "keep"
+    transcript_artifact: Literal["transcript", "transcript_translated"] = "transcript"
+    tts: TTSConfig = Field(default_factory=TTSConfig)
+    rvc: RVCConfig = Field(default_factory=RVCConfig)
+
+
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -59,14 +100,16 @@ class PipelineConfig(BaseModel):
     output: Path = Path("out/cleaned.mp4")
     workdir: Path | None = None
     run_id: str | None = None
-    steps: list[str] = Field(default_factory=lambda: ["ingest", "denoise", "transcribe", "cut"])
+    steps: list[str] = Field(
+        default_factory=lambda: ["ingest", "denoise", "transcribe", "cut", "voice"]
+    )
     ffmpeg_bin: str = Field(default_factory=lambda: os.environ.get("FFMPEG_BIN", "ffmpeg"))
     ffprobe_bin: str = Field(default_factory=lambda: os.environ.get("FFPROBE_BIN", "ffprobe"))
     denoise: DenoiseConfig = Field(default_factory=DenoiseConfig)
     transcribe: TranscribeConfig = Field(default_factory=TranscribeConfig)
     cut: CutConfig = Field(default_factory=CutConfig)
+    voice: VoiceConfig = Field(default_factory=VoiceConfig)
 
-    voice: dict[str, Any] | None = None
     translate: dict[str, Any] | None = None
     subtitles: dict[str, Any] | None = None
     mix: dict[str, Any] | None = None
@@ -82,6 +125,11 @@ class PipelineConfig(BaseModel):
     @classmethod
     def _coerce_legacy_cut(cls, value: Any) -> Any:
         return CutConfig() if value is None else value
+
+    @field_validator("voice", mode="before")
+    @classmethod
+    def _coerce_legacy_voice(cls, value: Any) -> Any:
+        return VoiceConfig() if value is None else value
 
     @field_validator("steps")
     @classmethod
@@ -139,6 +187,11 @@ def stage_config_hash(config: PipelineConfig, stage: str) -> str:
         payload = {
             "ffmpeg_bin": config.ffmpeg_bin,
             "cut": config.cut.model_dump(mode="json"),
+        }
+    elif stage == "voice":
+        payload = {
+            "ffmpeg_bin": config.ffmpeg_bin,
+            "voice": config.voice.model_dump(mode="json"),
         }
     else:
         payload = {}

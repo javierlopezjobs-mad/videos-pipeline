@@ -47,13 +47,13 @@ Every implemented stage leaves a playable MP4 so results can be inspected immedi
 - [x] 4.7 Apply a short A/V fade-out so the trimmed ending does not look abruptly stopped.
 
 ## 5. Stage 5 — Voice (keep / RVC / TTS)
-- [ ] 5.1 Implement `voice_keep` (passthrough) as the default.
-- [ ] 5.2 Implement `tts` re-narration stage with engine interface: `kokoro` (default) and `piper-tts`; per-segment render + retime-fit (atempo/pad/trim) and `voice_report.json` drift metrics.
-- [ ] 5.3 Implement `voice_rvc` timbre-conversion stage (user-supplied model) as an optional extra; preserve original timing.
-- [ ] 5.4 Unit tests: retime math/drift classification, engine selection/config, command construction (no model/GPU).
-- [ ] 5.5 E2E (keep): pipeline through `voice` mode=keep yields unchanged voice artifact.
-- [ ] 5.6 E2E (tts): with an edited transcript, `--only ... ,transcribe,cut,voice` (mode=tts) produces re-narrated `voice.wav` and a drift report; confirm segments align.
-- [ ] 5.7 E2E (rvc, optional/manual): convert a short sample with a user-supplied model and confirm timing preserved.
+- [x] 5.1 Implement `voice_keep` (passthrough) as the default.
+- [x] 5.2 Implement `tts` re-narration stage with engine interface: `kokoro` (default) and `piper-tts`; per-segment render + retime-fit (atempo/pad/trim) and `voice_report.json` drift metrics.
+- [x] 5.3 Implement `voice_rvc` timbre-conversion stage (user-supplied model) as an optional extra; preserve original timing.
+- [x] 5.4 Unit tests: retime math/drift classification, engine selection/config, command construction (no model/GPU).
+- [x] 5.5 E2E (keep): pipeline through `voice` mode=keep yields unchanged voice artifact.
+- [x] 5.6 E2E (tts): with an edited transcript, `--only ... ,transcribe,cut,voice` (mode=tts) produces re-narrated `voice.wav` and a drift report; confirm segments align.
+- [ ] 5.7 E2E (rvc, optional/manual): convert a short sample with a user-supplied model and confirm timing preserved (requires user model/command).
 
 ## 6. Stage 6 — Translate (optional)
 - [ ] 6.1 Implement `translate` stage over transcript segments (Argos Translate backend; NLLB backend behind optional extra) emitting `transcript_translated.json/.srt`.

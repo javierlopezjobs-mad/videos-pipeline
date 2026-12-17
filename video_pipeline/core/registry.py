@@ -10,6 +10,7 @@ from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
 from video_pipeline.stages.transcribe import TranscribeStage
+from video_pipeline.stages.voice import VoiceStage
 
 ENTRY_POINT_GROUP = "video_pipeline.stages"
 
@@ -67,5 +68,6 @@ def default_registry() -> StageRegistry:
     registry.register(DenoiseStage())
     registry.register(TranscribeStage())
     registry.register(CutStage())
+    registry.register(VoiceStage())
     registry.load_entry_points()
     return registry

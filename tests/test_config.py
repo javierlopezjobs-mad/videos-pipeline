@@ -17,7 +17,7 @@ def _write(tmp_path: Path, payload: dict[str, object]) -> Path:
 def test_load_config_defaults(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4"})
     config = load_config(path)
-    assert config.steps == ["ingest", "denoise", "transcribe", "cut"]
+    assert config.steps == ["ingest", "denoise", "transcribe", "cut", "voice"]
     assert config.denoise.backend == "deepfilternet"
     assert config.denoise.strength == 0.75
     assert config.transcribe.model == "tiny"
@@ -26,6 +26,8 @@ def test_load_config_defaults(tmp_path: Path) -> None:
     assert config.cut.rebuild_plan is False
     assert config.cut.trim_silent_tail is True
     assert config.cut.fade_out == 0.3
+    assert config.voice.mode == "keep"
+    assert config.voice.tts.engine == "kokoro"
 
 
 def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
@@ -62,6 +64,18 @@ def test_load_config_validates_cut_options(tmp_path: Path) -> None:
         load_config(path)
 
 
+def test_load_config_coerces_legacy_voice_null(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "voice": None})
+    config = load_config(path)
+    assert config.voice.mode == "keep"
+
+
+def test_load_config_validates_voice_options(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "voice": {"mode": "unknown"}})
+    with pytest.raises(ConfigError, match="mode"):
+        load_config(path)
+
+
 def test_denoise_strength_bounds(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4", "denoise": {"strength": 1.5}})
     with pytest.raises(ConfigError, match="strength"):
@@ -81,4 +95,6 @@ def test_config_hash_tracks_relevant_settings() -> None:
     assert stage_config_hash(base, "transcribe") != stage_config_hash(transcribed, "transcribe")
     cut = base.model_copy(update={"cut": base.cut.model_copy(update={"noise_db": -25.0})})
     assert stage_config_hash(base, "cut") != stage_config_hash(cut, "cut")
+    voiced = base.model_copy(update={"voice": base.voice.model_copy(update={"mode": "tts"})})
+    assert stage_config_hash(base, "voice") != stage_config_hash(voiced, "voice")
     assert stage_config_hash(base, "ingest") != stage_config_hash(base, "denoise")

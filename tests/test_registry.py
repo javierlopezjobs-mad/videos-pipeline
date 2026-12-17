@@ -11,6 +11,7 @@ from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
 from video_pipeline.stages.transcribe import TranscribeStage
+from video_pipeline.stages.voice import VoiceStage
 
 
 class ExternalStage:
@@ -28,11 +29,12 @@ class ExternalStage:
 
 def test_default_registry() -> None:
     registry = default_registry()
-    assert set(registry.names()) == {"ingest", "denoise", "transcribe", "cut"}
+    assert set(registry.names()) == {"ingest", "denoise", "transcribe", "cut", "voice"}
     assert isinstance(registry.get("ingest"), IngestStage)
     assert isinstance(registry.get("denoise"), DenoiseStage)
     assert isinstance(registry.get("transcribe"), TranscribeStage)
     assert isinstance(registry.get("cut"), CutStage)
+    assert isinstance(registry.get("voice"), VoiceStage)
 
 
 def test_unknown_stage_error() -> None:

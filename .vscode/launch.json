@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Pipeline: ingest + denoise + transcribe + cut (stages 1-4)",
+      "name": "Pipeline: ingest + denoise + transcribe + cut + voice (stages 1-5)",
       "type": "debugpy",
       "request": "launch",
       "module": "video_pipeline.cli",
@@ -47,6 +47,26 @@
       "request": "launch",
       "module": "video_pipeline.cli",
       "args": ["run", "-c", "config.yaml", "--only", "cut", "--force"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: voice keep only (stage 5)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "voice"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: voice tts only, force (stage 5)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "voice", "--force"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
