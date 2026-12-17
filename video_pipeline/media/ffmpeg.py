@@ -210,6 +210,61 @@ def mux_preview_command(video: Path, audio: Path, output: Path) -> list[str]:
     ]
 
 
+def silence_detect_command(source: Path, noise_db: float, min_duration: float) -> list[str]:
+    return [
+        "-hide_banner",
+        "-nostdin",
+        "-loglevel",
+        "info",
+        "-i",
+        str(source),
+        "-af",
+        f"silencedetect=noise={noise_db:g}dB:d={min_duration:g}",
+        "-f",
+        "null",
+        "-",
+    ]
+
+
+def concat_av_command(
+    video: Path,
+    audio: Path,
+    output: Path,
+    ranges: Sequence[tuple[float, float]],
+) -> list[str]:
+    filters: list[str] = []
+    for index, (start, end) in enumerate(ranges):
+        filters.append(f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
+        filters.append(f"[1:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS[a{index}]")
+    labels = "".join(f"[v{index}][a{index}]" for index in range(len(ranges)))
+    filter_complex = ";".join([*filters, f"{labels}concat=n={len(ranges)}:v=1:a=1[outv][outa]"])
+    return [
+        "-i",
+        str(video),
+        "-i",
+        str(audio),
+        "-filter_complex",
+        filter_complex,
+        "-map",
+        "[outv]",
+        "-map",
+        "[outa]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+
+
 def afftdn_command(
     source: Path, output: Path, strength: float, sample_rate: int = 48000
 ) -> list[str]:

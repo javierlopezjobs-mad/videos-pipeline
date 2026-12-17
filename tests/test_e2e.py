@@ -57,6 +57,74 @@ def _short_clip(tmp_path: Path) -> Path:
     return clip
 
 
+def _silent_clip(tmp_path: Path) -> Path:
+    clip = tmp_path / "with_silence.mp4"
+    subprocess.run(
+        [
+            FFMPEG,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-t",
+            "3",
+            "-i",
+            str(SAMPLE),
+            "-filter_complex",
+            "[0:v]tpad=stop_mode=clone:stop_duration=3[v];[0:a]apad=pad_dur=3[a]",
+            "-map",
+            "[v]",
+            "-map",
+            "[a]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-c:a",
+            "aac",
+            "-ar",
+            "48000",
+            str(clip),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    return clip
+
+
+def _duration(path: Path) -> float:
+    result = subprocess.run(
+        [
+            FFPROBE,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return float(result.stdout.strip())
+
+
+def _stream_durations(path: Path) -> dict[str, float]:
+    result = subprocess.run(
+        [FFPROBE, "-v", "error", "-show_streams", "-of", "json", str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return {
+        stream["codec_type"]: float(stream["duration"])
+        for stream in json.loads(result.stdout)["streams"]
+        if stream.get("codec_type") in ("audio", "video") and stream.get("duration")
+    }
+
+
 def _has_av(path: Path) -> bool:
     result = subprocess.run(
         [FFPROBE, "-v", "error", "-show_streams", "-of", "json", str(path)],
@@ -171,3 +239,62 @@ def test_e2e_transcribe(tmp_path: Path) -> None:
     vtt = (work / "03_transcribe" / "transcript.vtt").read_text(encoding="utf-8")
     assert "-->" in srt
     assert vtt.startswith("WEBVTT")
+
+
+def test_e2e_cut_with_editable_plan(tmp_path: Path) -> None:
+    clip = _silent_clip(tmp_path)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.safe_dump(
+            {
+                "input": str(clip),
+                "workdir": str(tmp_path / "work" / "demo"),
+                "run_id": "demo",
+                "steps": ["ingest", "denoise", "cut"],
+                "ffmpeg_bin": FFMPEG,
+                "ffprobe_bin": FFPROBE,
+                "denoise": {"backend": "afftdn", "strength": 0.75},
+                "cut": {
+                    "noise_db": -35,
+                    "min_silence": 0.4,
+                    "padding": 0.1,
+                    "min_keep": 0.4,
+                    "rebuild_plan": False,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert main(["run", "-c", str(config_path)]) == 0
+    work = tmp_path / "work" / "demo"
+    for relative in (
+        "03_cut/cuts.json",
+        "03_cut/audio_cut.wav",
+        "03_cut/video_cut.mp4",
+        "03_cut/output.mp4",
+        "output.mp4",
+    ):
+        assert (work / relative).is_file(), relative
+    assert _has_av(work / "03_cut" / "video_cut.mp4")
+    assert _has_av(work / "output.mp4")
+
+    plan_path = work / "03_cut" / "cuts.json"
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    removes = [segment for segment in plan["segments"] if segment["action"] == "remove"]
+    assert removes
+    assert any("silence" in segment["reason"] for segment in removes)
+    source_duration = _duration(clip)
+    cut_duration = _duration(work / "03_cut" / "video_cut.mp4")
+    assert cut_duration < source_duration - 1.0
+    durations = _stream_durations(work / "03_cut" / "video_cut.mp4")
+    assert abs(durations["audio"] - durations["video"]) < 0.3
+
+    for segment in plan["segments"]:
+        segment["action"] = "keep"
+    plan_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+
+    assert main(["run", "-c", str(config_path), "--only", "cut", "--force"]) == 0
+    reapplied = _duration(work / "03_cut" / "video_cut.mp4")
+    assert reapplied >= source_duration - 0.3
+    assert _has_av(work / "03_cut" / "video_cut.mp4")

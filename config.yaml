@@ -4,7 +4,7 @@ workdir: runs/demo
 run_id: demo
 
 # Stages implemented so far; later stages are added to this list as they land.
-steps: [ingest, denoise, transcribe]
+steps: [ingest, denoise, transcribe, cut]
 
 denoise:
   # afftdn needs only ffmpeg. Set to deepfilternet (install `pip install -e ".[denoise]"`
@@ -19,3 +19,12 @@ transcribe:
   language: auto
   beam_size: 5
   word_timestamps: true
+
+cut:
+  noise_db: -38
+  min_silence: 0.5
+  padding: 0.15
+  min_keep: 0.4
+  rebuild_plan: false
+  filler_patterns: []
+  filler_padding: 0.05

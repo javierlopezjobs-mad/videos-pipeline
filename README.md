@@ -4,7 +4,7 @@ Local, free Python pipeline to clean up talking-head/source videos: denoise spee
 
 ## Status
 
-Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe)**. Later stages (cut, voice, translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists `ingest`, `denoise`, and `transcribe`.
+Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut)**. Later stages (voice, translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists `ingest`, `denoise`, `transcribe`, and `cut`.
 
 Implementation follows `tasks.md` stage by stage, with an E2E check after each stage.
 
@@ -63,6 +63,11 @@ video-pipeline run -c config.yaml --only denoise
 # stage 3 from cached denoise artifacts
 video-pipeline run -c config.yaml --only transcribe
 
+# stage 4 from cached artifacts; edit the plan and force re-apply
+video-pipeline run -c config.yaml --only cut
+$EDITOR runs/demo/04_cut/cuts.json
+video-pipeline run -c config.yaml --only cut --force
+
 # re-run regardless of cache / preview resolved stages and commands
 video-pipeline run -c config.yaml --force
 video-pipeline run -c config.yaml --dry-run
@@ -84,6 +89,7 @@ ffplay runs/demo/output.mp4
 | ingest | `01_ingest/` | `audio.wav` (48 kHz WAV), `video.mp4` (working copy, no audio), `probe.json`, `output.mp4` (playable preview) |
 | denoise | `02_denoise/` | `audio_denoised.wav`, `output.mp4` (playable preview with denoised audio), plus the ffmpeg/CLI log in `logs/` |
 | transcribe | `03_transcribe/` | `transcript.json` (segments/words/timestamps/confidence), `transcript.srt`, `transcript.vtt`, `output.mp4` (preview) |
+| cut | `04_cut/` | `cuts.json` (editable keep/remove ranges with reasons), `audio_cut.wav`, `video_cut.mp4`, `output.mp4` (preview) |
 
 After **every** stage the runner also updates `runs/demo/output.mp4` with the latest playable preview (current best video + current best audio). Per-stage `NN_stage/output.mp4` files are kept so you can compare steps; the runner copies the stage just executed to the latest path, including on cached re-runs. `context.json` records both as the `preview` and `latest_preview` artifacts. A final `out/cleaned.mp4` is still reserved for the render stage (not implemented yet).
 
@@ -112,6 +118,21 @@ transcribe:
 ```
 
 Transcription reads `audio_denoised.wav`, so background talkers can end up in the transcript. If the final voice will be replaced by TTS later, denoise only needs to be good enough to keep the transcript clean; perfect noise removal is unnecessary for the final mix. If you keep the original voice, denoise quality matters much more.
+
+## Cut options
+
+```yaml
+cut:
+  noise_db: -38           # ffmpeg silencedetect threshold
+  min_silence: 0.5        # minimum silent run to consider removable
+  padding: 0.15           # seconds of silence kept around speech boundaries
+  min_keep: 0.4           # shorter kept spans are absorbed into removals
+  rebuild_plan: false     # true regenerates cuts.json instead of reusing edits
+  filler_patterns: []     # optional regexes, e.g. ["\\b(um|uh|eh)\\b"]
+  filler_padding: 0.05    # extra seconds around matched filler words
+```
+
+`cut` runs ffmpeg `silencedetect` on `audio_denoised.wav`, builds an editable `cuts.json`, then trims/concatenates video and audio in lockstep into `video_cut.mp4` and `audio_cut.wav`. `filler_patterns` are matched against transcript words (or whole segments when no word timestamps exist) from stage 3. The plan is reused on later runs; after editing it, use `--only cut --force` to re-apply it. Set `rebuild_plan: true` and re-run with `--force` to regenerate the plan from scratch. The original media is never overwritten.
 
 ### Manual A/B check (stage 2 verification)
 

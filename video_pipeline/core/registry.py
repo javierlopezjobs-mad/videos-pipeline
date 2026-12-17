@@ -6,6 +6,7 @@ from importlib import metadata
 from typing import Any, cast
 
 from video_pipeline.core.stage import Stage
+from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
 from video_pipeline.stages.transcribe import TranscribeStage
@@ -65,5 +66,6 @@ def default_registry() -> StageRegistry:
     registry.register(IngestStage())
     registry.register(DenoiseStage())
     registry.register(TranscribeStage())
+    registry.register(CutStage())
     registry.load_entry_points()
     return registry

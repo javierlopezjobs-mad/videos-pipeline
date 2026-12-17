@@ -38,11 +38,11 @@ Every implemented stage leaves a playable MP4 so results can be inspected immedi
 - [x] 3.3 E2E: `video-pipeline run ... --only ingest,denoise,transcribe` produces valid SRT/VTT with timestamps aligned to the denoised audio.
 
 ## 4. Stage 4 — Cut plan (remove unnecessary parts)
-- [ ] 4.1 Implement silence detection (Silero-VAD or ffmpeg `silencedetect`) and cut-plan builder producing reviewable `cuts.json` (keep/remove with reasons) plus padding config.
-- [ ] 4.2 Implement cut application (ffmpeg trim/concat, video+audio lockstep) emitting `audio_cut.wav` + `video_cut.mp4`.
-- [ ] 4.3 Unit tests: cut-plan building (silence/filler rules), segment boundary math, ffmpeg concat command construction.
-- [ ] 4.4 E2E: run through `cut` on a sample with dead air; verify `cuts.json` is reviewable/editable, re-run applies edited cuts, and output is tighter with A/V in sync.
-- [ ] 4.5 (Optional toggle) Enable filler-word/regex cut rules and verify on a transcript fixture.
+- [x] 4.1 Implement silence detection (Silero-VAD or ffmpeg `silencedetect`) and cut-plan builder producing reviewable `cuts.json` (keep/remove with reasons) plus padding config.
+- [x] 4.2 Implement cut application (ffmpeg trim/concat, video+audio lockstep) emitting `audio_cut.wav` + `video_cut.mp4`.
+- [x] 4.3 Unit tests: cut-plan building (silence/filler rules), segment boundary math, ffmpeg concat command construction.
+- [x] 4.4 E2E: run through `cut` on a sample with dead air; verify `cuts.json` is reviewable/editable, re-run applies edited cuts, and output is tighter with A/V in sync.
+- [x] 4.5 (Optional toggle) Enable filler-word/regex cut rules and verify on a transcript fixture.
 
 ## 5. Stage 5 — Voice (keep / RVC / TTS)
 - [ ] 5.1 Implement `voice_keep` (passthrough) as the default.

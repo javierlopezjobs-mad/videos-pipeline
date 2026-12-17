@@ -17,11 +17,13 @@ def _write(tmp_path: Path, payload: dict[str, object]) -> Path:
 def test_load_config_defaults(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4"})
     config = load_config(path)
-    assert config.steps == ["ingest", "denoise", "transcribe"]
+    assert config.steps == ["ingest", "denoise", "transcribe", "cut"]
     assert config.denoise.backend == "deepfilternet"
     assert config.denoise.strength == 0.75
     assert config.transcribe.model == "tiny"
     assert config.transcribe.language == "auto"
+    assert config.cut.noise_db == -38.0
+    assert config.cut.rebuild_plan is False
 
 
 def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
@@ -46,6 +48,18 @@ def test_load_config_coerces_legacy_transcribe_null(tmp_path: Path) -> None:
     assert config.transcribe.model == "tiny"
 
 
+def test_load_config_coerces_legacy_cut_null(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "cut": None})
+    config = load_config(path)
+    assert config.cut.padding == 0.15
+
+
+def test_load_config_validates_cut_options(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "cut": {"min_silence": 0}})
+    with pytest.raises(ConfigError, match="min_silence"):
+        load_config(path)
+
+
 def test_denoise_strength_bounds(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4", "denoise": {"strength": 1.5}})
     with pytest.raises(ConfigError, match="strength"):
@@ -63,4 +77,6 @@ def test_config_hash_tracks_relevant_settings() -> None:
     assert stage_config_hash(base, "ingest") != stage_config_hash(changed, "ingest")
     assert stage_config_hash(base, "denoise") != stage_config_hash(denoised, "denoise")
     assert stage_config_hash(base, "transcribe") != stage_config_hash(transcribed, "transcribe")
+    cut = base.model_copy(update={"cut": base.cut.model_copy(update={"noise_db": -25.0})})
+    assert stage_config_hash(base, "cut") != stage_config_hash(cut, "cut")
     assert stage_config_hash(base, "ingest") != stage_config_hash(base, "denoise")

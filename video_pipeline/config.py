@@ -37,6 +37,18 @@ class TranscribeConfig(BaseModel):
         return value
 
 
+class CutConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    noise_db: float = -38.0
+    min_silence: float = Field(default=0.5, gt=0.0)
+    padding: float = Field(default=0.15, ge=0.0)
+    min_keep: float = Field(default=0.4, ge=0.0)
+    rebuild_plan: bool = False
+    filler_patterns: list[str] = Field(default_factory=list)
+    filler_padding: float = Field(default=0.05, ge=0.0)
+
+
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -44,13 +56,13 @@ class PipelineConfig(BaseModel):
     output: Path = Path("out/cleaned.mp4")
     workdir: Path | None = None
     run_id: str | None = None
-    steps: list[str] = Field(default_factory=lambda: ["ingest", "denoise", "transcribe"])
+    steps: list[str] = Field(default_factory=lambda: ["ingest", "denoise", "transcribe", "cut"])
     ffmpeg_bin: str = Field(default_factory=lambda: os.environ.get("FFMPEG_BIN", "ffmpeg"))
     ffprobe_bin: str = Field(default_factory=lambda: os.environ.get("FFPROBE_BIN", "ffprobe"))
     denoise: DenoiseConfig = Field(default_factory=DenoiseConfig)
     transcribe: TranscribeConfig = Field(default_factory=TranscribeConfig)
+    cut: CutConfig = Field(default_factory=CutConfig)
 
-    cut: dict[str, Any] | None = None
     voice: dict[str, Any] | None = None
     translate: dict[str, Any] | None = None
     subtitles: dict[str, Any] | None = None
@@ -62,6 +74,11 @@ class PipelineConfig(BaseModel):
     @classmethod
     def _coerce_legacy_transcribe(cls, value: Any) -> Any:
         return TranscribeConfig() if value is None else value
+
+    @field_validator("cut", mode="before")
+    @classmethod
+    def _coerce_legacy_cut(cls, value: Any) -> Any:
+        return CutConfig() if value is None else value
 
     @field_validator("steps")
     @classmethod
@@ -115,6 +132,11 @@ def stage_config_hash(config: PipelineConfig, stage: str) -> str:
         }
     elif stage == "transcribe":
         payload = {"transcribe": config.transcribe.model_dump(mode="json")}
+    elif stage == "cut":
+        payload = {
+            "ffmpeg_bin": config.ffmpeg_bin,
+            "cut": config.cut.model_dump(mode="json"),
+        }
     else:
         payload = {}
     return _hash_json(payload)

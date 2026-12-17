@@ -21,6 +21,17 @@ def test_command_builders(tmp_path: Path) -> None:
     afftdn = ffmpeg.afftdn_command(source, output, 0.5)
     assert "afftdn=nr=20" in afftdn
     assert ffmpeg.deepfilternet_command("deepFilter", source, tmp_path, 15)[1] == str(source)
+    detect = ffmpeg.silence_detect_command(source, -38.0, 0.5)
+    assert "silencedetect=noise=-38dB:d=0.5" in detect
+    assert detect[-2:] == ["null", "-"]
+    concat = ffmpeg.concat_av_command(
+        source, output, tmp_path / "cut.mp4", [(0.0, 1.5), (2.0, 4.0)]
+    )
+    filter_complex = concat[concat.index("-filter_complex") + 1]
+    assert "trim=start=0.000:end=1.500" in filter_complex
+    assert "atrim=start=2.000:end=4.000" in filter_complex
+    assert "concat=n=2:v=1:a=1[outv][outa]" in filter_complex
+    assert "[v0][a0][v1][a1]" in filter_complex
 
 
 def test_run_ffmpeg_logs_and_uses_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

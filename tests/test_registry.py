@@ -7,6 +7,7 @@ import pytest
 
 from video_pipeline.core.registry import ENTRY_POINT_GROUP, StageRegistry, default_registry
 from video_pipeline.core.stage import Stage
+from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
 from video_pipeline.stages.transcribe import TranscribeStage
@@ -27,10 +28,11 @@ class ExternalStage:
 
 def test_default_registry() -> None:
     registry = default_registry()
-    assert set(registry.names()) == {"ingest", "denoise", "transcribe"}
+    assert set(registry.names()) == {"ingest", "denoise", "transcribe", "cut"}
     assert isinstance(registry.get("ingest"), IngestStage)
     assert isinstance(registry.get("denoise"), DenoiseStage)
     assert isinstance(registry.get("transcribe"), TranscribeStage)
+    assert isinstance(registry.get("cut"), CutStage)
 
 
 def test_unknown_stage_error() -> None:
