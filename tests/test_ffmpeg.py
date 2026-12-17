@@ -32,6 +32,13 @@ def test_command_builders(tmp_path: Path) -> None:
     assert "atrim=start=2.000:end=4.000" in filter_complex
     assert "concat=n=2:v=1:a=1[outv][outa]" in filter_complex
     assert "[v0][a0][v1][a1]" in filter_complex
+    faded = ffmpeg.concat_av_command(
+        source, output, tmp_path / "faded.mp4", [(0.0, 4.0)], fade_out=0.5
+    )
+    faded_filter = faded[faded.index("-filter_complex") + 1]
+    assert "fade=t=out:st=3.500:d=0.500[fadev]" in faded_filter
+    assert "afade=t=out:st=3.500:d=0.500[fadea]" in faded_filter
+    assert faded[faded.index("-map") + 1] == "[fadev]"
 
 
 def test_run_ffmpeg_logs_and_uses_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

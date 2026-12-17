@@ -43,6 +43,8 @@ Every implemented stage leaves a playable MP4 so results can be inspected immedi
 - [x] 4.3 Unit tests: cut-plan building (silence/filler rules), segment boundary math, ffmpeg concat command construction.
 - [x] 4.4 E2E: run through `cut` on a sample with dead air; verify `cuts.json` is reviewable/editable, re-run applies edited cuts, and output is tighter with A/V in sync.
 - [x] 4.5 (Optional toggle) Enable filler-word/regex cut rules and verify on a transcript fixture.
+- [x] 4.6 Trim trailing dead air after the last transcript speech segment so a stopped/frozen recording tail is removed.
+- [x] 4.7 Apply a short A/V fade-out so the trimmed ending does not look abruptly stopped.
 
 ## 5. Stage 5 — Voice (keep / RVC / TTS)
 - [ ] 5.1 Implement `voice_keep` (passthrough) as the default.

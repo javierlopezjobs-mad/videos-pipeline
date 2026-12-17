@@ -40,13 +40,16 @@ class TranscribeConfig(BaseModel):
 class CutConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    noise_db: float = -38.0
+    noise_db: float = -30.0
     min_silence: float = Field(default=0.5, gt=0.0)
     padding: float = Field(default=0.15, ge=0.0)
     min_keep: float = Field(default=0.4, ge=0.0)
     rebuild_plan: bool = False
     filler_patterns: list[str] = Field(default_factory=list)
     filler_padding: float = Field(default=0.05, ge=0.0)
+    trim_silent_tail: bool = True
+    tail_padding: float = Field(default=0.3, ge=0.0)
+    fade_out: float = Field(default=0.3, ge=0.0)
 
 
 class PipelineConfig(BaseModel):

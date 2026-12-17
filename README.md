@@ -123,16 +123,19 @@ Transcription reads `audio_denoised.wav`, so background talkers can end up in th
 
 ```yaml
 cut:
-  noise_db: -38           # ffmpeg silencedetect threshold
+  noise_db: -30           # ffmpeg silencedetect threshold (denoised audio has a raised noise floor)
   min_silence: 0.5        # minimum silent run to consider removable
   padding: 0.15           # seconds of silence kept around speech boundaries
   min_keep: 0.4           # shorter kept spans are absorbed into removals
   rebuild_plan: false     # true regenerates cuts.json instead of reusing edits
   filler_patterns: []     # optional regexes, e.g. ["\\b(um|uh|eh)\\b"]
   filler_padding: 0.05    # extra seconds around matched filler words
+  trim_silent_tail: true  # remove video after the last transcript speech segment
+  tail_padding: 0.3       # seconds kept after that last spoken word
+  fade_out: 0.3           # A/V fade over the final seconds
 ```
 
-`cut` runs ffmpeg `silencedetect` on `audio_denoised.wav`, builds an editable `cuts.json`, then trims/concatenates video and audio in lockstep into `video_cut.mp4` and `audio_cut.wav`. `filler_patterns` are matched against transcript words (or whole segments when no word timestamps exist) from stage 3. The plan is reused on later runs; after editing it, use `--only cut --force` to re-apply it. Set `rebuild_plan: true` and re-run with `--force` to regenerate the plan from scratch. The original media is never overwritten.
+`cut` runs ffmpeg `silencedetect` on `audio_denoised.wav`, builds an editable `cuts.json`, then trims/concatenates video and audio in lockstep into `video_cut.mp4` and `audio_cut.wav`. The default `-30 dB` threshold is much more effective than `-38 dB` on denoised audio, which has a raised noise floor. `trim_silent_tail` also removes the tail after the last transcript speech segment, which handles a frozen/held final frame after the speaker finishes; `fade_out` softens the final held frame so the cut does not look abruptly stopped. Set `fade_out: 0` to disable it. `filler_patterns` are matched against transcript words (or whole segments when no word timestamps exist) from stage 3. The plan is reused on later runs; after editing it, use `--only cut --force` to re-apply it. Changing cut settings regenerates the plan automatically; `rebuild_plan: true` forces regeneration with unchanged settings. The original media is never overwritten.
 
 ### Manual A/B check (stage 2 verification)
 

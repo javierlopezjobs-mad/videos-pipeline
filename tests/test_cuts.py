@@ -47,6 +47,24 @@ def test_build_plan_merges_filler_with_overlapping_silence() -> None:
     assert plan["filler_count"] == 1
 
 
+def test_build_plan_trims_tail_after_last_speech() -> None:
+    plan = build_plan(
+        10.0,
+        [],
+        padding=0.0,
+        min_keep=0.4,
+        tail_start=7.3,
+    )
+    assert plan["tail_start"] == 7.3
+    assert plan["segments"][-1] == {
+        "action": "remove",
+        "start": 7.3,
+        "end": 10.0,
+        "reason": "tail",
+    }
+    assert keep_ranges(plan) == [(0.0, 7.3)]
+
+
 def test_build_plan_absorbs_tiny_keeps() -> None:
     plan = build_plan(10.0, [(2.0, 3.0), (3.2, 4.0)], padding=0.1, min_keep=0.5)
     assert plan["segments"] == [

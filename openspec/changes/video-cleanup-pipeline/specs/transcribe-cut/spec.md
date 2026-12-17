@@ -23,6 +23,14 @@ The system SHALL identify removable segments and emit a non-destructive, editabl
 - **WHEN** the `cut` stage runs with silence detection enabled
 - **THEN** it writes `cuts.json` listing kept and removed time ranges with reasons and configured padding
 
+#### Scenario: Trim trailing dead air
+- **WHEN** `cut.trim_silent_tail` is enabled and the transcript has a last speech timestamp
+- **THEN** `cuts.json` includes a removable tail range beginning after that timestamp plus `cut.tail_padding`, with reason `tail`
+
+#### Scenario: Fade the final held frame
+- **WHEN** `cut.fade_out` is greater than zero
+- **THEN** the applied cut fades out video and audio over the final `cut.fade_out` seconds
+
 #### Scenario: Apply edited cut plan
 - **WHEN** a user edits `cuts.json` and re-runs the `cut` stage
 - **THEN** the stage applies the edited keep/remove ranges to produce tightened media

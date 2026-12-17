@@ -22,8 +22,10 @@ def test_load_config_defaults(tmp_path: Path) -> None:
     assert config.denoise.strength == 0.75
     assert config.transcribe.model == "tiny"
     assert config.transcribe.language == "auto"
-    assert config.cut.noise_db == -38.0
+    assert config.cut.noise_db == -30.0
     assert config.cut.rebuild_plan is False
+    assert config.cut.trim_silent_tail is True
+    assert config.cut.fade_out == 0.3
 
 
 def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:

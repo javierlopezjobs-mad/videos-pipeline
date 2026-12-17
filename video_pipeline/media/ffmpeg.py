@@ -231,13 +231,22 @@ def concat_av_command(
     audio: Path,
     output: Path,
     ranges: Sequence[tuple[float, float]],
+    fade_out: float = 0.0,
 ) -> list[str]:
     filters: list[str] = []
     for index, (start, end) in enumerate(ranges):
         filters.append(f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
         filters.append(f"[1:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS[a{index}]")
     labels = "".join(f"[v{index}][a{index}]" for index in range(len(ranges)))
-    filter_complex = ";".join([*filters, f"{labels}concat=n={len(ranges)}:v=1:a=1[outv][outa]"])
+    filters.append(f"{labels}concat=n={len(ranges)}:v=1:a=1[outv][outa]")
+    video_output, audio_output = "[outv]", "[outa]"
+    total = sum(end - start for start, end in ranges)
+    if fade_out > 0 and total > fade_out:
+        fade_start = total - fade_out
+        filters.append(f"[outv]fade=t=out:st={fade_start:.3f}:d={fade_out:.3f}[fadev]")
+        filters.append(f"[outa]afade=t=out:st={fade_start:.3f}:d={fade_out:.3f}[fadea]")
+        video_output, audio_output = "[fadev]", "[fadea]"
+    filter_complex = ";".join(filters)
     return [
         "-i",
         str(video),
@@ -246,9 +255,9 @@ def concat_av_command(
         "-filter_complex",
         filter_complex,
         "-map",
-        "[outv]",
+        video_output,
         "-map",
-        "[outa]",
+        audio_output,
         "-c:v",
         "libx264",
         "-preset",

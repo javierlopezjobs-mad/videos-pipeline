@@ -77,6 +77,7 @@ def build_plan(
     padding: float = 0.15,
     min_keep: float = 0.4,
     filler_padding: float = 0.05,
+    tail_start: float | None = None,
 ) -> dict[str, Any]:
     removals: list[Removal] = []
     for start, end in silences:
@@ -87,6 +88,10 @@ def build_plan(
         expanded = (max(0.0, start - filler_padding), min(duration, end + filler_padding))
         if expanded[1] > expanded[0]:
             removals.append((*expanded, "filler"))
+    if tail_start is not None:
+        clipped = max(0.0, min(tail_start, duration))
+        if clipped < duration:
+            removals.append((clipped, duration, "tail"))
 
     merged = _merge_removals(removals)
     keeps = [item for item in _complement(merged, duration) if item[1] - item[0] >= min_keep]
@@ -133,6 +138,7 @@ def build_plan(
         "filler_padding": filler_padding,
         "silence_count": len(silences),
         "filler_count": len(fillers),
+        "tail_start": round(tail_start, 3) if tail_start is not None else None,
         "segments": segments,
     }
 

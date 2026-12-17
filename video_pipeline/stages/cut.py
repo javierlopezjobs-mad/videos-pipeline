@@ -50,7 +50,9 @@ class CutStage:
             ],
             [
                 ctx.config.ffmpeg_bin,
-                *concat_av_command(video, audio, directory / "video_cut.mp4", [(0.0, 1.0)]),
+                *concat_av_command(
+                    video, audio, directory / "video_cut.mp4", [(0.0, 1.0)], config.fade_out
+                ),
             ],
         ]
 
@@ -73,6 +75,7 @@ class CutStage:
                     ctx.artifact_path("audio_denoised"),
                     video_out,
                     ranges,
+                    ctx.config.cut.fade_out,
                 ),
                 ffmpeg_bin=ctx.config.ffmpeg_bin,
                 log_file=log,
@@ -99,6 +102,7 @@ class CutStage:
                 "segments": len(plan["segments"]),
                 "silence_count": plan.get("silence_count", 0),
                 "filler_count": plan.get("filler_count", 0),
+                "tail_start": plan.get("tail_start"),
                 "reused_plan": reused,
             }
             record.warnings.append(
@@ -137,15 +141,12 @@ class CutStage:
                 raise StageError(
                     f"invalid cuts.json: {exc}; edit the file or set cut.rebuild_plan: true"
                 ) from exc
-            if not self._matches_config(plan, config):
-                raise StageError(
-                    "cuts.json was built with different cut settings; "
-                    "set cut.rebuild_plan: true to regenerate it"
-                )
-            return dict(plan), True
+            if self._matches_config(plan, config):
+                return dict(plan), True
 
         silences = self._detect_silences(ctx, log)
         fillers = self._detect_fillers(ctx)
+        tail_start = self._tail_start(ctx)
         plan = build_plan(
             duration,
             silences,
@@ -153,10 +154,14 @@ class CutStage:
             padding=config.padding,
             min_keep=config.min_keep,
             filler_padding=config.filler_padding,
+            tail_start=tail_start,
         )
         plan["noise_db"] = config.noise_db
         plan["min_silence"] = config.min_silence
         plan["filler_patterns"] = list(config.filler_patterns)
+        plan["trim_silent_tail"] = config.trim_silent_tail
+        plan["tail_padding"] = config.tail_padding
+        plan["fade_out"] = config.fade_out
         try:
             plan_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
         except OSError as exc:
@@ -172,6 +177,9 @@ class CutStage:
             and plan.get("min_keep") == config.min_keep
             and plan.get("filler_padding") == config.filler_padding
             and plan.get("filler_patterns", []) == list(config.filler_patterns)
+            and plan.get("trim_silent_tail", True) == config.trim_silent_tail
+            and plan.get("tail_padding", 0.3) == config.tail_padding
+            and plan.get("fade_out", 0.3) == config.fade_out
         )
 
     @staticmethod
@@ -209,3 +217,27 @@ class CutStage:
             return filler_intervals(transcript, config.filler_patterns, config.filler_padding)
         except (OSError, json.JSONDecodeError, re.error, TypeError, ValueError) as exc:
             raise StageError(f"cannot apply filler rules from transcript: {exc}") from exc
+
+    @staticmethod
+    def _tail_start(ctx: PipelineContext) -> float | None:
+        config = ctx.config.cut
+        if not config.trim_silent_tail:
+            return None
+        try:
+            transcript_path = ctx.artifact_path("transcript")
+        except KeyError:
+            return None
+        if not transcript_path.is_file():
+            return None
+        try:
+            transcript = json.loads(transcript_path.read_text(encoding="utf-8"))
+            ends = [
+                float(segment["end"])
+                for segment in transcript.get("segments", [])
+                if segment.get("end") is not None
+            ]
+        except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            raise StageError(f"cannot read transcript end times: {exc}") from exc
+        if not ends:
+            return None
+        return round(max(ends) + config.tail_padding, 3)
