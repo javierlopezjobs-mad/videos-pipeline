@@ -6,7 +6,7 @@ import wave
 from array import array
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from video_pipeline.config import TTSConfig
 from video_pipeline.media.ffmpeg import FFmpegError, resolve_tool, run_command
@@ -37,6 +37,14 @@ def write_wave(samples: Sequence[float], output: Path, sample_rate: int) -> None
         handle.writeframes(frames.tobytes())
 
 
+def _audio_samples(payload: Any) -> list[float]:
+    if hasattr(payload, "detach"):
+        payload = payload.detach().cpu().numpy()
+    if hasattr(payload, "tolist"):
+        payload = payload.tolist()
+    return [float(value) for value in payload]
+
+
 class KokoroEngine:
     def __init__(self, config: TTSConfig) -> None:
         self.voice = config.voice
@@ -53,8 +61,10 @@ class KokoroEngine:
             pipeline = KPipeline(lang_code=self.language)
             samples: list[float] = []
             for result in pipeline(text, voice=self.voice, speed=self.speed):
-                payload = result[-1] if isinstance(result, tuple) else result
-                samples.extend(float(value) for value in payload)
+                payload = getattr(result, "audio", None)
+                if payload is None:
+                    payload = result[-1]
+                samples.extend(_audio_samples(payload))
         except Exception as exc:
             raise TTSError(f"kokoro synthesis failed: {exc}") from exc
         write_wave(samples, output, self.sample_rate)

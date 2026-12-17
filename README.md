@@ -35,8 +35,12 @@ python -m pip install deepfilternet
 # transcription only (faster-whisper + compatible PyAV)
 python -m pip install -e ".[transcribe]"
 
-# Kokoro TTS engine
+# Kokoro TTS engine (model weights download from Hugging Face on first use)
+# On CPU-only machines, install the smaller CPU torch wheel first:
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e ".[tts]"
+# Spanish/French/Hindi/Italian/Portuguese voices also need espeak-ng:
+sudo apt install espeak-ng   # e.g. Ubuntu/Debian
 
 # Piper TTS engine (install the CLI/binary separately, e.g. pip install piper-tts)
 export PIPER_BIN=/path/to/piper
@@ -155,8 +159,8 @@ voice:
   transcript_artifact: transcript
   tts:
     engine: kokoro        # kokoro | piper
-    voice: af_heart
-    language: a
+    voice: ef_dora        # Spanish; use af_heart/language a for American English
+    language: e
     speed: 1.0
     max_tempo_shift: 0.25
     drift_tolerance: 0.15

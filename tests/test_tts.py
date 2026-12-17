@@ -69,6 +69,32 @@ def test_kokoro_writes_wave(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     assert wav_duration(output) == 0.000125
 
 
+def test_kokoro_reads_audio_from_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    class FakeResult:
+        def __init__(self) -> None:
+            self.graphemes = "hola"
+            self.phonemes = "h"
+            self.audio = [0.0, 0.25, -0.25]
+
+        def __getitem__(self, index: int) -> object:
+            raise AssertionError("audio must be read from the result attribute")
+
+    class FakePipeline:
+        def __init__(self, lang_code: str) -> None:
+            assert lang_code == "e"
+
+        def __call__(self, text: str, voice: str, speed: float) -> list[FakeResult]:
+            assert text == "hola"
+            assert voice == "ef_dora"
+            return [FakeResult()]
+
+    config = TTSConfig(engine="kokoro", voice="ef_dora", language="e")
+    monkeypatch.setitem(sys.modules, "kokoro", types.SimpleNamespace(KPipeline=FakePipeline))
+    output = tmp_path / "out.wav"
+    tts.KokoroEngine(config).synthesize("hola", output)
+    assert wav_duration(output) == 0.000125
+
+
 def test_piper_requires_model(tmp_path: Path) -> None:
     engine = tts.PiperEngine(TTSConfig(engine="piper"))
     with pytest.raises(tts.TTSError, match="piper_model"):
