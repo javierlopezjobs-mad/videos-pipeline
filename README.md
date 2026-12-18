@@ -167,7 +167,7 @@ cut:
 steps: [ingest, denoise, transcribe, translate, cut, voice]
 translate:
   enabled: true
-  backend: argos        # argos | nllb
+  backend: nllb         # argos | nllb
   source_language: auto # auto uses transcript language
   target_language: en
   source_artifact: transcript
@@ -176,7 +176,7 @@ voice:
   transcript_artifact: transcript_translated
 ```
 
-`translate` rewrites only segment/word text and preserves original timings; timings stay aligned with the cut plan and TTS slots. Argos downloads language packs on first use; `backend: nllb` uses `facebook/nllb-200-distilled-600M` by default and supports `en/es/fr/de/it/pt` codes. With `enabled: false`, the stage copies the source transcript through so downstream configs can still point at `transcript_translated` without installing a backend.
+`translate` rewrites only segment/word text and preserves original timings; timings stay aligned with the cut plan and TTS slots. `backend: nllb` uses `facebook/nllb-200-distilled-600M` by default, downloads the model on first use, and supports `en/es/fr/de/it/pt` codes. Argos downloads language packs on first use, but the current `translate-es_en-1_9` package emits repeated `mainstream...` text, so use NLLB for Spanish→English. With `enabled: false`, the stage copies the source transcript through so downstream configs can still point at `transcript_translated` without installing a backend.
 
 ## Voice options
 

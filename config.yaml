@@ -45,11 +45,11 @@ voice:
   rvc:
     command: []
 
-# Optional stage 6: insert `translate` into steps before `voice` and set
+# Optional stage 6: enable `translate` before `voice` and set
 # voice.transcript_artifact to `transcript_translated` to re-narrate in the target language.
 translate:
-  enabled: false
-  backend: argos         # argos | nllb
+  enabled: true
+  backend: nllb          # argos | nllb
   source_language: auto
   target_language: en
   source_artifact: transcript

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any, Protocol
 
 from video_pipeline.config import TranslateConfig
@@ -90,6 +91,30 @@ def translate_payload(
     return result
 
 
+@contextmanager
+def _argos_torch_compat() -> Iterator[None]:
+    try:
+        import torch
+    except ImportError:
+        yield
+        return
+    original = torch.load
+
+    def load(*args: Any, **kwargs: Any) -> Any:
+        kwargs["weights_only"] = False
+        try:
+            return original(*args, **kwargs)
+        except TypeError:
+            kwargs.pop("weights_only", None)
+            return original(*args, **kwargs)
+
+    torch.load = load
+    try:
+        yield
+    finally:
+        torch.load = original
+
+
 class ArgosTranslator:
     def translate(self, text: str, source: str, target: str) -> str:
         try:
@@ -98,29 +123,44 @@ class ArgosTranslator:
             raise TranslateError(
                 "argostranslate is not installed; run pip install -e '.[translate]'"
             ) from exc
-        installed = translate.get_installed_packages()
-        if not any(
-            getattr(item, "from_code", None) == source and getattr(item, "to_code", None) == target
-            for item in installed
-        ):
-            package.update_package_index()
-            available = package.get_available_packages()
-            match = next(
-                (
-                    item
-                    for item in available
-                    if getattr(item, "from_code", None) == source
-                    and getattr(item, "to_code", None) == target
-                ),
-                None,
-            )
-            if match is None:
-                raise TranslateError(f"no Argos package for {source} -> {target}")
-            package.install_from_path(match.download())
-        engine = translate.get_translation(source, target)
-        if engine is None:
-            raise TranslateError(f"no Argos translation for {source} -> {target}")
-        return str(engine.translate(text)).strip()
+        with _argos_torch_compat():
+            installed = package.get_installed_packages()
+            if not any(
+                getattr(item, "from_code", None) == source
+                and getattr(item, "to_code", None) == target
+                for item in installed
+            ):
+                package.update_package_index()
+                available = package.get_available_packages()
+                match = next(
+                    (
+                        item
+                        for item in available
+                        if getattr(item, "from_code", None) == source
+                        and getattr(item, "to_code", None) == target
+                    ),
+                    None,
+                )
+                if match is None:
+                    raise TranslateError(f"no Argos package for {source} -> {target}")
+                package.install_from_path(match.download())
+            engine = translate.get_translation_from_codes(source, target)
+            if engine is None:
+                raise TranslateError(f"no Argos translation for {source} -> {target}")
+            return str(engine.translate(text)).strip()
+
+
+def nllb_forced_bos_id(tokenizer: Any, target_code: str) -> int:
+    codes = getattr(tokenizer, "lang_code_to_id", None)
+    if isinstance(codes, Mapping):
+        token_id = codes.get(target_code)
+        if token_id is not None:
+            return int(token_id)
+    converter = getattr(tokenizer, "convert_tokens_to_ids", None)
+    token_id = converter(target_code) if callable(converter) else None
+    if token_id is None or token_id == getattr(tokenizer, "unk_token_id", None):
+        raise TranslateError(f"unsupported NLLB target language: {target_code}")
+    return int(token_id)
 
 
 class NLLBTranslator:
@@ -146,8 +186,9 @@ class NLLBTranslator:
         inputs = tokenizer(text, return_tensors="pt")
         generated = model.generate(
             **inputs,
-            forced_bos_token_id=tokenizer.lang_code_to_id[target_code],
+            forced_bos_token_id=nllb_forced_bos_id(tokenizer, target_code),
             max_new_tokens=512,
+            max_length=None,
         )
         return str(tokenizer.batch_decode(generated, skip_special_tokens=True)[0]).strip()
 

@@ -51,6 +51,35 @@ def test_nllb_code_mapping() -> None:
     assert translate_media.nllb_code("xx") == "xx_Latn"
 
 
+def test_nllb_forced_bos_supports_transformers_five() -> None:
+    tokenizer = types.SimpleNamespace(
+        convert_tokens_to_ids=lambda code: {"eng_Latn": 256047}.get(code, 0),
+        unk_token_id=0,
+    )
+    assert translate_media.nllb_forced_bos_id(tokenizer, "eng_Latn") == 256047
+
+
+def test_nllb_forced_bos_supports_legacy_mapping() -> None:
+    tokenizer = types.SimpleNamespace(lang_code_to_id={"eng_Latn": 123})
+    assert translate_media.nllb_forced_bos_id(tokenizer, "eng_Latn") == 123
+
+
+def test_argos_torch_compat_defaults_weights_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, object]] = []
+
+    def original(path: str, **kwargs: object) -> str:
+        calls.append(kwargs)
+        return "loaded"
+
+    fake_torch = types.SimpleNamespace(load=original)
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    with translate_media._argos_torch_compat():
+        assert fake_torch.load("model.pt") == "loaded"
+        assert fake_torch.load("model.pt", weights_only=True) == "loaded"
+    assert calls == [{"weights_only": False}, {"weights_only": False}]
+    assert fake_torch.load is original
+
+
 def test_argos_translator_installs_missing_package(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -70,13 +99,13 @@ def test_argos_translator_installs_missing_package(
             return "hello"
 
     fake_package = types.SimpleNamespace(
+        get_installed_packages=lambda: [],
         update_package_index=lambda: updates.append(True),
         get_available_packages=lambda: [FakePackage("es", "en")],
         install_from_path=installs.append,
     )
     fake_translate = types.SimpleNamespace(
-        get_installed_packages=lambda: [],
-        get_translation=lambda source, target: FakeEngine(),
+        get_translation_from_codes=lambda source, target: FakeEngine(),
     )
     monkeypatch.setitem(
         sys.modules,
