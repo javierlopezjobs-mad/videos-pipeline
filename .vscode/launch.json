@@ -52,6 +52,33 @@
       "justMyCode": true
     },
     {
+      "name": "Pipeline: translate only, force (stage 6)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "translate", "--force"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: translate + voice tts, force (stages 6 + 5)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": [
+        "run",
+        "-c",
+        "config.yaml",
+        "--only",
+        "transcribe,translate,cut,voice",
+        "--force"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
       "name": "Pipeline: voice keep only (stage 5)",
       "type": "debugpy",
       "request": "launch",

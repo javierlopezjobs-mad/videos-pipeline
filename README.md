@@ -4,7 +4,7 @@ Local, free Python pipeline to clean up talking-head/source videos: denoise spee
 
 ## Status
 
-Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut), stage 5 (voice: keep/TTS/RVC)**. Later stages (translate, subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet; `steps` in `config.yaml` therefore lists `ingest`, `denoise`, `transcribe`, `cut`, and `voice`.
+Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut), stage 5 (voice: keep/TTS/RVC), stage 6 (translate: Argos/NLLB)**. Later stages (subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet. `steps` in `config.yaml` lists `ingest`, `denoise`, `transcribe`, `cut`, `translate`, and `voice`; `translate` is disabled by default and can be enabled before `voice`.
 
 Implementation follows `tasks.md` stage by stage, with an E2E check after each stage.
 
@@ -44,6 +44,12 @@ sudo apt install espeak-ng   # e.g. Ubuntu/Debian
 
 # Piper TTS engine (install the CLI/binary separately, e.g. pip install piper-tts)
 export PIPER_BIN=/path/to/piper
+
+# Argos translation backend (language packs download on first use)
+python -m pip install -e ".[translate]"
+
+# NLLB translation backend instead of Argos
+python -m pip install -e ".[nllb]"
 ```
 
 `.[dev]` already includes the transcription dependency.
@@ -81,6 +87,9 @@ video-pipeline run -c config.yaml --only cut --force
 # stage 5 from cached cut artifacts; edit transcript first for TTS re-narration
 video-pipeline run -c config.yaml --only voice --force
 
+# stage 6: add `translate` to steps before `voice`, enable it, then run
+video-pipeline run -c config.yaml --only transcribe,translate,voice --force
+
 # re-run regardless of cache / preview resolved stages and commands
 video-pipeline run -c config.yaml --force
 video-pipeline run -c config.yaml --dry-run
@@ -103,7 +112,8 @@ ffplay runs/demo/output.mp4
 | denoise | `02_denoise/` | `audio_denoised.wav`, `output.mp4` (playable preview with denoised audio), plus the ffmpeg/CLI log in `logs/` |
 | transcribe | `03_transcribe/` | `transcript.json` (segments/words/timestamps/confidence), `transcript.srt`, `transcript.vtt`, `output.mp4` (preview) |
 | cut | `04_cut/` | `cuts.json` (editable keep/remove ranges with reasons), `audio_cut.wav`, `video_cut.mp4`, `output.mp4` (preview) |
-| voice | `05_voice/` | `voice.wav`, `voice_report.json` (mode/drift/review), `output.mp4` (preview with new voice) |
+| translate (optional) | position-dependent, e.g. `05_translate/` | `transcript_translated.json/.srt/.vtt`, `translate_report.json`, `output.mp4` (preview) |
+| voice | position-dependent, e.g. `06_voice/` | `voice.wav`, `voice_report.json` (mode/drift/review), `output.mp4` (preview with new voice) |
 
 After **every** stage the runner also updates `runs/demo/output.mp4` with the latest playable preview (current best video + current best audio). Per-stage `NN_stage/output.mp4` files are kept so you can compare steps; the runner copies the stage just executed to the latest path, including on cached re-runs. `context.json` records both as the `preview` and `latest_preview` artifacts. A final `out/cleaned.mp4` is still reserved for the render stage (not implemented yet).
 
@@ -150,6 +160,23 @@ cut:
 ```
 
 `cut` runs ffmpeg `silencedetect` on `audio_denoised.wav`, builds an editable `cuts.json`, then trims/concatenates video and audio in lockstep into `video_cut.mp4` and `audio_cut.wav`. The default `-30 dB` threshold is much more effective than `-38 dB` on denoised audio, which has a raised noise floor. `trim_silent_tail` also removes the tail after the last transcript speech segment, which handles a frozen/held final frame after the speaker finishes; `fade_out` softens the final held frame so the cut does not look abruptly stopped. Set `fade_out: 0` to disable it. `filler_patterns` are matched against transcript words (or whole segments when no word timestamps exist) from stage 3. The plan is reused on later runs; after editing it, use `--only cut --force` to re-apply it. Changing cut settings regenerates the plan automatically; `rebuild_plan: true` forces regeneration with unchanged settings. The original media is never overwritten.
+
+## Translate options
+
+```yaml
+steps: [ingest, denoise, transcribe, translate, cut, voice]
+translate:
+  enabled: true
+  backend: argos        # argos | nllb
+  source_language: auto # auto uses transcript language
+  target_language: en
+  source_artifact: transcript
+voice:
+  mode: tts
+  transcript_artifact: transcript_translated
+```
+
+`translate` rewrites only segment/word text and preserves original timings; timings stay aligned with the cut plan and TTS slots. Argos downloads language packs on first use; `backend: nllb` uses `facebook/nllb-200-distilled-600M` by default and supports `en/es/fr/de/it/pt` codes. With `enabled: false`, the stage copies the source transcript through so downstream configs can still point at `transcript_translated` without installing a backend.
 
 ## Voice options
 

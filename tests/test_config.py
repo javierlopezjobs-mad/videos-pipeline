@@ -5,7 +5,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from video_pipeline.config import ConfigError, PipelineConfig, load_config, stage_config_hash
+from video_pipeline.config import (
+    ConfigError,
+    PipelineConfig,
+    TranslateConfig,
+    load_config,
+    stage_config_hash,
+)
 
 
 def _write(tmp_path: Path, payload: dict[str, object]) -> Path:
@@ -17,7 +23,14 @@ def _write(tmp_path: Path, payload: dict[str, object]) -> Path:
 def test_load_config_defaults(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4"})
     config = load_config(path)
-    assert config.steps == ["ingest", "denoise", "transcribe", "cut", "voice"]
+    assert config.steps == [
+        "ingest",
+        "denoise",
+        "transcribe",
+        "cut",
+        "translate",
+        "voice",
+    ]
     assert config.denoise.backend == "deepfilternet"
     assert config.denoise.strength == 0.75
     assert config.transcribe.model == "tiny"
@@ -28,6 +41,10 @@ def test_load_config_defaults(tmp_path: Path) -> None:
     assert config.cut.fade_out == 0.3
     assert config.voice.mode == "keep"
     assert config.voice.tts.engine == "kokoro"
+    assert config.translate is not None
+    assert config.translate.enabled is False
+    assert config.translate.backend == "argos"
+    assert config.translate.target_language == "en"
 
 
 def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
@@ -76,6 +93,19 @@ def test_load_config_validates_voice_options(tmp_path: Path) -> None:
         load_config(path)
 
 
+def test_load_config_coerces_legacy_translate_null(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "translate": None})
+    config = load_config(path)
+    assert config.translate is not None
+    assert config.translate.enabled is False
+
+
+def test_load_config_validates_translate_options(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "translate": {"backend": "unknown"}})
+    with pytest.raises(ConfigError, match="backend"):
+        load_config(path)
+
+
 def test_denoise_strength_bounds(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4", "denoise": {"strength": 1.5}})
     with pytest.raises(ConfigError, match="strength"):
@@ -97,4 +127,8 @@ def test_config_hash_tracks_relevant_settings() -> None:
     assert stage_config_hash(base, "cut") != stage_config_hash(cut, "cut")
     voiced = base.model_copy(update={"voice": base.voice.model_copy(update={"mode": "tts"})})
     assert stage_config_hash(base, "voice") != stage_config_hash(voiced, "voice")
+    translated = base.model_copy(
+        update={"translate": TranslateConfig(enabled=True, target_language="fr")}
+    )
+    assert stage_config_hash(base, "translate") != stage_config_hash(translated, "translate")
     assert stage_config_hash(base, "ingest") != stage_config_hash(base, "denoise")

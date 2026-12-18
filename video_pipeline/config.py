@@ -93,6 +93,24 @@ class VoiceConfig(BaseModel):
     rvc: RVCConfig = Field(default_factory=RVCConfig)
 
 
+class TranslateConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    backend: Literal["argos", "nllb"] = "argos"
+    source_language: str = "auto"
+    target_language: str = "en"
+    source_artifact: Literal["transcript"] = "transcript"
+    nllb_model: str = "facebook/nllb-200-distilled-600M"
+
+    @field_validator("source_language", "target_language", "nllb_model")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -101,7 +119,14 @@ class PipelineConfig(BaseModel):
     workdir: Path | None = None
     run_id: str | None = None
     steps: list[str] = Field(
-        default_factory=lambda: ["ingest", "denoise", "transcribe", "cut", "voice"]
+        default_factory=lambda: [
+            "ingest",
+            "denoise",
+            "transcribe",
+            "cut",
+            "translate",
+            "voice",
+        ]
     )
     ffmpeg_bin: str = Field(default_factory=lambda: os.environ.get("FFMPEG_BIN", "ffmpeg"))
     ffprobe_bin: str = Field(default_factory=lambda: os.environ.get("FFPROBE_BIN", "ffprobe"))
@@ -110,7 +135,7 @@ class PipelineConfig(BaseModel):
     cut: CutConfig = Field(default_factory=CutConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
 
-    translate: dict[str, Any] | None = None
+    translate: TranslateConfig = Field(default_factory=TranslateConfig)
     subtitles: dict[str, Any] | None = None
     mix: dict[str, Any] | None = None
     render: dict[str, Any] | None = None
@@ -130,6 +155,11 @@ class PipelineConfig(BaseModel):
     @classmethod
     def _coerce_legacy_voice(cls, value: Any) -> Any:
         return VoiceConfig() if value is None else value
+
+    @field_validator("translate", mode="before")
+    @classmethod
+    def _coerce_legacy_translate(cls, value: Any) -> Any:
+        return TranslateConfig() if value is None else value
 
     @field_validator("steps")
     @classmethod
@@ -192,6 +222,12 @@ def stage_config_hash(config: PipelineConfig, stage: str) -> str:
         payload = {
             "ffmpeg_bin": config.ffmpeg_bin,
             "voice": config.voice.model_dump(mode="json"),
+        }
+    elif stage == "translate":
+        payload = {
+            "translate": (
+                config.translate.model_dump(mode="json") if config.translate is not None else {}
+            )
         }
     else:
         payload = {}

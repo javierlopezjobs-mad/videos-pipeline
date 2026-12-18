@@ -18,6 +18,8 @@ dependencies = [
 denoise = ["noisereduce>=3.0", "numpy>=1.24"]
 transcribe = ["faster-whisper>=1.0", "av<19"]
 tts = ["kokoro>=0.9.4", "soundfile>=0.12"]
+translate = ["argostranslate>=1.9"]
+nllb = ["transformers>=4.40", "sentencepiece>=0.2", "torch>=2.0"]
 rvc = []
 dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "static-ffmpeg>=3.0", "faster-whisper>=1.0", "av<19"]
 
@@ -41,5 +43,14 @@ plugins = ["pydantic.mypy"]
 exclude = ["^tests/"]
 
 [[tool.mypy.overrides]]
-module = ["noisereduce.*", "numpy.*", "yaml.*", "faster_whisper.*", "kokoro.*"]
+module = [
+    "noisereduce.*",
+    "numpy.*",
+    "yaml.*",
+    "faster_whisper.*",
+    "kokoro.*",
+    "argostranslate.*",
+    "transformers.*",
+    "torch.*",
+]
 ignore_missing_imports = true

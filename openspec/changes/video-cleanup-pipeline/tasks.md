@@ -56,9 +56,9 @@ Every implemented stage leaves a playable MP4 so results can be inspected immedi
 - [ ] 5.7 E2E (rvc, optional/manual): convert a short sample with a user-supplied model and confirm timing preserved (requires user model/command).
 
 ## 6. Stage 6 — Translate (optional)
-- [ ] 6.1 Implement `translate` stage over transcript segments (Argos Translate backend; NLLB backend behind optional extra) emitting `transcript_translated.json/.srt`.
-- [ ] 6.2 Unit tests: segment mapping and language/config validation.
-- [ ] 6.3 E2E: translate a sample transcript to a target language and feed into `tts` to produce target-language `voice.wav`; verify subtitle/tts consume translated transcript.
+- [x] 6.1 Implement `translate` stage over transcript segments (Argos Translate backend; NLLB backend behind optional extra) emitting `transcript_translated.json/.srt`.
+- [x] 6.2 Unit tests: segment mapping and language/config validation.
+- [x] 6.3 E2E: translate a sample transcript to a target language and feed into `tts` to produce target-language `voice.wav`; verify subtitle/tts consume translated transcript.
 
 ## 7. Stage 7 — Subtitles
 - [ ] 7.1 Implement `subtitles` stage generating `.srt/.vtt` from source or translated transcript (stable cue ids, line wrapping).

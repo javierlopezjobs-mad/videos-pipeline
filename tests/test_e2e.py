@@ -12,6 +12,7 @@ import yaml
 
 from video_pipeline.cli import main
 from video_pipeline.media import ffmpeg
+from video_pipeline.media import translate as translate_media
 from video_pipeline.media import tts as tts_media
 
 SAMPLE = Path(__file__).resolve().parents[1] / "videoSharingTasting.mp4"
@@ -371,3 +372,64 @@ def test_e2e_voice_tts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["segments"][0]["text"] == "Hola editado"
     assert report["needs_review"] > 0
     assert _has_av(work / "05_voice" / "output.mp4")
+
+
+@pytest.mark.skipif(not HAS_FASTER_WHISPER, reason="requires faster-whisper")
+def test_e2e_translate_feeds_tts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rendered: list[str] = []
+
+    class FakeTranslator:
+        def translate(self, text: str, source: str, target: str) -> str:
+            assert (source, target) == ("es", "en")
+            return f"Translated: {text}"
+
+    class FakeEngine:
+        def synthesize(self, text: str, output: Path) -> None:
+            rendered.append(text)
+            tts_media.write_silence(output, 0.3, 24000)
+
+    monkeypatch.setattr(translate_media, "resolve_translator", lambda config: FakeTranslator())
+    monkeypatch.setattr(tts_media, "resolve_engine", lambda config: FakeEngine())
+    clip = _short_clip(tmp_path)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.safe_dump(
+            {
+                "input": str(clip),
+                "workdir": str(tmp_path / "work" / "demo"),
+                "run_id": "demo",
+                "steps": ["ingest", "denoise", "transcribe", "translate", "cut", "voice"],
+                "ffmpeg_bin": FFMPEG,
+                "ffprobe_bin": FFPROBE,
+                "denoise": {"backend": "afftdn", "strength": 0.75},
+                "transcribe": {"model": "tiny", "language": "es", "beam_size": 1},
+                "translate": {
+                    "enabled": True,
+                    "backend": "argos",
+                    "source_language": "es",
+                    "target_language": "en",
+                },
+                "voice": {
+                    "mode": "tts",
+                    "transcript_artifact": "transcript_translated",
+                    "tts": {"engine": "kokoro"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert main(["run", "-c", str(config_path)]) == 0
+    work = tmp_path / "work" / "demo"
+    translated = work / "04_translate" / "transcript_translated.json"
+    assert translated.is_file()
+    payload = json.loads(translated.read_text(encoding="utf-8"))
+    assert payload["language"] == "en"
+    assert payload["segments"][0]["text"].startswith("Translated:")
+    srt = (work / "04_translate" / "transcript_translated.srt").read_text(encoding="utf-8")
+    assert "Translated:" in srt
+    assert rendered
+    assert all(text.startswith("Translated:") for text in rendered)
+    report = json.loads((work / "06_voice" / "voice_report.json").read_text(encoding="utf-8"))
+    assert report["mode"] == "tts"
+    assert report["segments"][0]["text"].startswith("Translated:")
+    assert _has_av(work / "06_voice" / "output.mp4")
