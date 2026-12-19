@@ -61,10 +61,10 @@ Every implemented stage leaves a playable MP4 so results can be inspected immedi
 - [x] 6.3 E2E: translate a sample transcript to a target language and feed into `tts` to produce target-language `voice.wav`; verify subtitle/tts consume translated transcript.
 
 ## 7. Stage 7 — Subtitles
-- [ ] 7.1 Implement `subtitles` stage generating `.srt/.vtt` from source or translated transcript (stable cue ids, line wrapping).
-- [ ] 7.2 Implement mux modes: soft (`mov_text`) and burn-in (`subtitles` filter, libass) with style config.
-- [ ] 7.3 Unit tests: SRT/VTT formatting, cue timing, burn-in command construction.
-- [ ] 7.4 E2E: `--only ingest,denoise,transcribe,subtitles` produces valid SRT; full run with `subtitles.mode=soft` yields mp4 with a subtitle stream; burn-in renders visible captions.
+- [x] 7.1 Implement `subtitles` stage generating `.srt/.vtt` from source or translated transcript (stable cue ids, line wrapping).
+- [x] 7.2 Implement mux modes: soft (`mov_text`) and burn-in (`subtitles` filter, libass) with style config.
+- [x] 7.3 Unit tests: SRT/VTT formatting, cue timing, burn-in command construction.
+- [x] 7.4 E2E: `--only ingest,denoise,transcribe,subtitles` produces valid SRT; full run with `subtitles.mode=soft` yields mp4 with a subtitle stream; burn-in renders visible captions.
 
 ## 8. Stage 8 — Music mix + final render
 - [ ] 8.1 Implement `mix` stage (BGM loop/trim, loudness normalize, sidechain duck under speech, configurable volume/duck params) emitting `mix.wav`.

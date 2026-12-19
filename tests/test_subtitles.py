@@ -36,3 +36,11 @@ def test_segments_to_vtt() -> None:
 def test_empty_segments_still_produce_valid_vtt() -> None:
     assert segments_to_srt([]) == ""
     assert segments_to_vtt([]) == "WEBVTT\n"
+
+
+def test_segments_wrap_text() -> None:
+    segments = [{"start": 0.0, "end": 1.0, "text": "uno dos tres cuatro cinco"}]
+    srt = segments_to_srt(segments, max_line_chars=10)
+    assert "uno dos\n" in srt
+    assert "tres\n" in srt
+    assert "cuatro\ncinco\n" in srt

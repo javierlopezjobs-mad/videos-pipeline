@@ -79,6 +79,33 @@
       "justMyCode": true
     },
     {
+      "name": "Pipeline: subtitles only, force (stage 7)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": ["run", "-c", "config.yaml", "--only", "subtitles", "--force"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Pipeline: transcribe + subtitles, force (stages 3 + 7)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "video_pipeline.cli",
+      "args": [
+        "run",
+        "-c",
+        "config.yaml",
+        "--only",
+        "transcribe,subtitles",
+        "--force"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
       "name": "Pipeline: voice keep only (stage 5)",
       "type": "debugpy",
       "request": "launch",

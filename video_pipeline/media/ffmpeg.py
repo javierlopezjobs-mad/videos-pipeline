@@ -212,6 +212,82 @@ def mux_preview_command(video: Path, audio: Path, output: Path) -> list[str]:
     ]
 
 
+def _escape_subtitles_path(path: Path) -> str:
+    value = str(path).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+    return value.replace("[", "\\[").replace("]", "\\]")
+
+
+def burn_subtitles_command(
+    video: Path,
+    audio: Path,
+    subtitles: Path,
+    output: Path,
+    *,
+    font: str = "DejaVu Sans",
+    font_size: int = 24,
+    margin_v: int = 24,
+) -> list[str]:
+    style = f"FontName={font},FontSize={font_size},MarginV={margin_v}"
+    subtitle_filter = f"subtitles='{_escape_subtitles_path(subtitles)}':force_style='{style}'"
+    return [
+        "-i",
+        str(video),
+        "-i",
+        str(audio),
+        "-filter_complex",
+        f"[0:v]{subtitle_filter}[v]",
+        "-map",
+        "[v]",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-shortest",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+
+
+def soft_subtitles_command(video: Path, audio: Path, subtitles: Path, output: Path) -> list[str]:
+    return [
+        "-i",
+        str(video),
+        "-i",
+        str(audio),
+        "-i",
+        str(subtitles),
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-map",
+        "2:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-c:s",
+        "mov_text",
+        "-metadata:s:s:0",
+        "language=und",
+        "-shortest",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+
+
 def silence_detect_command(source: Path, noise_db: float, min_duration: float) -> list[str]:
     return [
         "-hide_banner",

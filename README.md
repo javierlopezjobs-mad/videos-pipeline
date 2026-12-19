@@ -4,7 +4,7 @@ Local, free Python pipeline to clean up talking-head/source videos: denoise spee
 
 ## Status
 
-Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut), stage 5 (voice: keep/TTS/RVC), stage 6 (translate: Argos/NLLB)**. Later stages (subtitles, mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet. `steps` in `config.yaml` lists `ingest`, `denoise`, `transcribe`, `cut`, `translate`, and `voice`; `translate` is disabled by default and can be enabled before `voice`.
+Implemented so far: **stage 0 (bootstrap), stage 1 (ingest), stage 2 (denoise), stage 3 (transcribe), stage 4 (cut), stage 5 (voice: keep/TTS/RVC), stage 6 (translate: Argos/NLLB), stage 7 (subtitles: soft/burn)**. Later stages (mix, render) are designed in `openspec/changes/video-cleanup-pipeline/` but not runnable yet. `steps` in `config.yaml` lists `ingest`, `denoise`, `transcribe`, `cut`, `translate`, `voice`, and `subtitles`; `translate` is disabled by default and can be enabled before `voice`.
 
 Implementation follows `tasks.md` stage by stage, with an E2E check after each stage.
 
@@ -87,8 +87,11 @@ video-pipeline run -c config.yaml --only cut --force
 # stage 5 from cached cut artifacts; edit transcript first for TTS re-narration
 video-pipeline run -c config.yaml --only voice --force
 
-# stage 6: add `translate` to steps before `voice`, enable it, then run
+# stage 6: enable `translate` before `voice`, then run
 video-pipeline run -c config.yaml --only transcribe,translate,voice --force
+
+# stage 7: soft subtitles (mov_text) or burn-in
+video-pipeline run -c config.yaml --only subtitles --force
 
 # re-run regardless of cache / preview resolved stages and commands
 video-pipeline run -c config.yaml --force
@@ -114,6 +117,7 @@ ffplay runs/demo/output.mp4
 | cut | `04_cut/` | `cuts.json` (editable keep/remove ranges with reasons), `audio_cut.wav`, `video_cut.mp4`, `output.mp4` (preview) |
 | translate (optional) | position-dependent, e.g. `05_translate/` | `transcript_translated.json/.srt/.vtt`, `translate_report.json`, `output.mp4` (preview) |
 | voice | position-dependent, e.g. `06_voice/` | `voice.wav`, `voice_report.json` (mode/drift/review), `output.mp4` (preview with new voice) |
+| subtitles | position-dependent, e.g. `07_subtitles/` | `subs.srt`, `subs.vtt`, `video_subtitled.mp4` (soft subtitle track or burned-in), `output.mp4` (preview) |
 
 After **every** stage the runner also updates `runs/demo/output.mp4` with the latest playable preview (current best video + current best audio). Per-stage `NN_stage/output.mp4` files are kept so you can compare steps; the runner copies the stage just executed to the latest path, including on cached re-runs. `context.json` records both as the `preview` and `latest_preview` artifacts. A final `out/cleaned.mp4` is still reserved for the render stage (not implemented yet).
 
@@ -177,6 +181,20 @@ voice:
 ```
 
 `translate` rewrites only segment/word text and preserves original timings; timings stay aligned with the cut plan and TTS slots. `backend: nllb` uses `facebook/nllb-200-distilled-600M` by default, downloads the model on first use, and supports `en/es/fr/de/it/pt` codes. Argos downloads language packs on first use, but the current `translate-es_en-1_9` package emits repeated `mainstream...` text, so use NLLB for Spanish→English. With `enabled: false`, the stage copies the source transcript through so downstream configs can still point at `transcript_translated` without installing a backend.
+
+## Subtitle options
+
+```yaml
+subtitles:
+  mode: soft             # soft | burn
+  source_artifact: transcript  # transcript | transcript_translated
+  max_line_chars: 42
+  font: DejaVu Sans      # burn mode only
+  font_size: 24
+  margin_v: 24
+```
+
+`subtitles` writes `subs.srt` and `subs.vtt` from the selected transcript. When `cuts.json` exists, subtitle timings are remapped onto the cut timeline (same mapping as voice TTS). `mode: soft` muxes a `mov_text` subtitle stream into `video_subtitled.mp4` without re-encoding video; `mode: burn` renders captions into the video (requires ffmpeg/libass subtitle filter support).
 
 ## Voice options
 

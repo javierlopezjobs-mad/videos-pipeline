@@ -9,6 +9,7 @@ from video_pipeline.core.stage import Stage
 from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
+from video_pipeline.stages.subtitles import SubtitlesStage
 from video_pipeline.stages.transcribe import TranscribeStage
 from video_pipeline.stages.translate import TranslateStage
 from video_pipeline.stages.voice import VoiceStage
@@ -71,5 +72,6 @@ def default_registry() -> StageRegistry:
     registry.register(CutStage())
     registry.register(TranslateStage())
     registry.register(VoiceStage())
+    registry.register(SubtitlesStage())
     registry.load_entry_points()
     return registry

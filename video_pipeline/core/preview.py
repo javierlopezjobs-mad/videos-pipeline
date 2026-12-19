@@ -9,7 +9,7 @@ from video_pipeline.core.context import PipelineContext
 from video_pipeline.core.errors import StageError
 from video_pipeline.media.ffmpeg import FFmpegError, mux_preview_command, run_ffmpeg
 
-VIDEO_ARTIFACTS = ("video_cut", "video")
+VIDEO_ARTIFACTS = ("video_subtitled", "video_cut", "video")
 AUDIO_ARTIFACTS = ("mix", "voice", "audio_cut", "audio_denoised", "audio")
 PREVIEW_KEY = "preview"
 LATEST_KEY = "latest_preview"
@@ -49,6 +49,18 @@ def preview_command(
     if video is None or audio is None:
         return None
     stage_output, _ = preview_paths(ctx, position, name)
+    if video.name == "video_subtitled.mp4":
+        return [
+            "-i",
+            str(video),
+            "-map",
+            "0",
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+            str(stage_output),
+        ]
     return mux_preview_command(video, audio, stage_output)
 
 

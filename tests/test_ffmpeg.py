@@ -39,6 +39,25 @@ def test_command_builders(tmp_path: Path) -> None:
     assert "fade=t=out:st=3.500:d=0.500[fadev]" in faded_filter
     assert "afade=t=out:st=3.500:d=0.500[fadea]" in faded_filter
     assert faded[faded.index("-map") + 1] == "[fadev]"
+    soft = ffmpeg.soft_subtitles_command(
+        source, output, tmp_path / "subs.srt", tmp_path / "subbed.mp4"
+    )
+    assert "mov_text" in soft
+    assert "-c:v" in soft and "copy" in soft
+    assert soft.count("-i") == 3
+    burn = ffmpeg.burn_subtitles_command(
+        source,
+        output,
+        tmp_path / "subs.srt",
+        tmp_path / "burned.mp4",
+        font="DejaVu Sans",
+        font_size=20,
+        margin_v=30,
+    )
+    filter_complex = burn[burn.index("-filter_complex") + 1]
+    assert "subtitles='" in filter_complex
+    assert "force_style='FontName=DejaVu Sans,FontSize=20,MarginV=30'" in filter_complex
+    assert "libx264" in burn
 
 
 def test_run_ffmpeg_logs_and_uses_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

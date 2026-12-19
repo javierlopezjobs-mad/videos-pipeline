@@ -4,7 +4,7 @@ workdir: runs/demo
 run_id: demo
 
 # Stages implemented so far; later stages are added to this list as they land.
-steps: [ingest, denoise, transcribe, cut, translate, voice]
+steps: [ingest, denoise, transcribe, cut, translate, voice, subtitles]
 
 denoise:
   # afftdn needs only ffmpeg. Set to deepfilternet (install `pip install -e ".[denoise]"`
@@ -53,3 +53,11 @@ translate:
   source_language: auto
   target_language: en
   source_artifact: transcript
+
+subtitles:
+  mode: soft
+  source_artifact: transcript
+  max_line_chars: 42
+  font: DejaVu Sans
+  font_size: 24
+  margin_v: 24

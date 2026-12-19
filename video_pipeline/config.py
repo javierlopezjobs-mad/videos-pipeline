@@ -111,6 +111,24 @@ class TranslateConfig(BaseModel):
         return value
 
 
+class SubtitlesConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["soft", "burn"] = "soft"
+    source_artifact: Literal["transcript", "transcript_translated"] = "transcript"
+    max_line_chars: int = Field(default=42, ge=10, le=120)
+    font: str = "DejaVu Sans"
+    font_size: int = Field(default=24, ge=8, le=96)
+    margin_v: int = Field(default=24, ge=0, le=200)
+
+    @field_validator("font")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -126,6 +144,7 @@ class PipelineConfig(BaseModel):
             "cut",
             "translate",
             "voice",
+            "subtitles",
         ]
     )
     ffmpeg_bin: str = Field(default_factory=lambda: os.environ.get("FFMPEG_BIN", "ffmpeg"))
@@ -136,7 +155,7 @@ class PipelineConfig(BaseModel):
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
 
     translate: TranslateConfig = Field(default_factory=TranslateConfig)
-    subtitles: dict[str, Any] | None = None
+    subtitles: SubtitlesConfig = Field(default_factory=SubtitlesConfig)
     mix: dict[str, Any] | None = None
     render: dict[str, Any] | None = None
     extensions: dict[str, Any] = Field(default_factory=dict)
@@ -160,6 +179,11 @@ class PipelineConfig(BaseModel):
     @classmethod
     def _coerce_legacy_translate(cls, value: Any) -> Any:
         return TranslateConfig() if value is None else value
+
+    @field_validator("subtitles", mode="before")
+    @classmethod
+    def _coerce_legacy_subtitles(cls, value: Any) -> Any:
+        return SubtitlesConfig() if value is None else value
 
     @field_validator("steps")
     @classmethod
@@ -228,6 +252,11 @@ def stage_config_hash(config: PipelineConfig, stage: str) -> str:
             "translate": (
                 config.translate.model_dump(mode="json") if config.translate is not None else {}
             )
+        }
+    elif stage == "subtitles":
+        payload = {
+            "subtitles": config.subtitles.model_dump(mode="json"),
+            "ffmpeg_bin": config.ffmpeg_bin,
         }
     else:
         payload = {}

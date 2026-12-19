@@ -30,6 +30,7 @@ def test_load_config_defaults(tmp_path: Path) -> None:
         "cut",
         "translate",
         "voice",
+        "subtitles",
     ]
     assert config.denoise.backend == "deepfilternet"
     assert config.denoise.strength == 0.75
@@ -45,6 +46,8 @@ def test_load_config_defaults(tmp_path: Path) -> None:
     assert config.translate.enabled is False
     assert config.translate.backend == "argos"
     assert config.translate.target_language == "en"
+    assert config.subtitles.mode == "soft"
+    assert config.subtitles.source_artifact == "transcript"
 
 
 def test_load_config_rejects_unknown_keys(tmp_path: Path) -> None:
@@ -103,6 +106,18 @@ def test_load_config_coerces_legacy_translate_null(tmp_path: Path) -> None:
 def test_load_config_validates_translate_options(tmp_path: Path) -> None:
     path = _write(tmp_path, {"input": "video.mp4", "translate": {"backend": "unknown"}})
     with pytest.raises(ConfigError, match="backend"):
+        load_config(path)
+
+
+def test_load_config_coerces_legacy_subtitles_null(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "subtitles": None})
+    config = load_config(path)
+    assert config.subtitles.mode == "soft"
+
+
+def test_load_config_validates_subtitles_options(tmp_path: Path) -> None:
+    path = _write(tmp_path, {"input": "video.mp4", "subtitles": {"mode": "sidecar"}})
+    with pytest.raises(ConfigError, match="mode"):
         load_config(path)
 
 

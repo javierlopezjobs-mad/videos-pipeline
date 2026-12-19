@@ -10,6 +10,7 @@ from video_pipeline.core.stage import Stage
 from video_pipeline.stages.cut import CutStage
 from video_pipeline.stages.denoise import DenoiseStage
 from video_pipeline.stages.ingest import IngestStage
+from video_pipeline.stages.subtitles import SubtitlesStage
 from video_pipeline.stages.transcribe import TranscribeStage
 from video_pipeline.stages.translate import TranslateStage
 from video_pipeline.stages.voice import VoiceStage
@@ -37,6 +38,7 @@ def test_default_registry() -> None:
         "cut",
         "translate",
         "voice",
+        "subtitles",
     }
     assert isinstance(registry.get("ingest"), IngestStage)
     assert isinstance(registry.get("denoise"), DenoiseStage)
@@ -44,6 +46,7 @@ def test_default_registry() -> None:
     assert isinstance(registry.get("cut"), CutStage)
     assert isinstance(registry.get("translate"), TranslateStage)
     assert isinstance(registry.get("voice"), VoiceStage)
+    assert isinstance(registry.get("subtitles"), SubtitlesStage)
 
 
 def test_unknown_stage_error() -> None:
