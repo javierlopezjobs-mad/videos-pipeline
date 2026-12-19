@@ -1,0 +1,63 @@
+input: videoSharingTasting.mp4
+output: out/cleaned.mp4
+workdir: runs/demo
+run_id: demo
+
+# Stages implemented so far; later stages are added to this list as they land.
+steps: [ingest, denoise, transcribe, cut, translate, voice, subtitles]
+
+denoise:
+  # afftdn needs only ffmpeg. Set to deepfilternet (install `pip install -e ".[denoise]"`
+  # plus DeepFilterNet) or noisereduce (included in the denoise extra) to compare.
+  backend: afftdn
+  strength: 0.75
+
+transcribe:
+  # Local faster-whisper model (Hugging Face id or local path); tiny/tiny.en download on first use.
+  model: tiny
+  # auto detects the language; set e.g. es/en to skip detection.
+  language: auto
+  beam_size: 5
+  word_timestamps: true
+
+cut:
+  noise_db: -30
+  min_silence: 0.5
+  padding: 0.15
+  min_keep: 0.4
+  rebuild_plan: false
+  filler_patterns: []
+  filler_padding: 0.05
+  trim_silent_tail: true
+  tail_padding: 0.3
+  fade_out: 0.3
+
+voice:
+  mode: tts
+  transcript_artifact: transcript
+  tts:
+    engine: kokoro
+    voice: ef_dora
+    language: e
+    speed: 1.0
+    max_tempo_shift: 0.25
+    drift_tolerance: 0.15
+  rvc:
+    command: []
+
+# Optional stage 6: enable `translate` before `voice` and set
+# voice.transcript_artifact to `transcript_translated` to re-narrate in the target language.
+translate:
+  enabled: true
+  backend: nllb          # argos | nllb
+  source_language: auto
+  target_language: en
+  source_artifact: transcript
+
+subtitles:
+  mode: soft
+  source_artifact: transcript
+  max_line_chars: 42
+  font: DejaVu Sans
+  font_size: 24
+  margin_v: 24
